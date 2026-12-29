@@ -263,7 +263,7 @@ namespace BlazorDateRangePicker
                 if (!parameters.TryGetValue(nameof(DateFormat), out string _))
                     DateFormat = culture.DateTimeFormat.ShortDatePattern;
                 if (!parameters.TryGetValue(nameof(TimePicker24Hour), out bool? _))
-                    TimePicker24Hour = culture.DateTimeFormat.LongTimePattern.EndsWith("tt");
+                    TimePicker24Hour = !culture.DateTimeFormat.LongTimePattern.EndsWith("tt");
                 if (!parameters.TryGetValue(nameof(FirstDayOfWeek), out DayOfWeek? _))
                     FirstDayOfWeek = culture.DateTimeFormat.FirstDayOfWeek;
             }
@@ -384,8 +384,8 @@ namespace BlazorDateRangePicker
                 return ClickApply(null);
             }
             else if (startDateParsed && endDateParsed && startDate <= endDate
-                && (!minDate.HasValue || startDate >= MinDate)
-                && (!maxDate.HasValue || endDate <= MaxDate))
+                && (!MinDate.HasValue || startDate >= MinDate)
+                && (!MaxDate.HasValue || endDate <= MaxDate))
             {
                 if (startDate.TimeOfDay == TimeSpan.Zero) startDate = SafeSetStartTime(startDate);
                 if (endDate.TimeOfDay == TimeSpan.Zero) endDate = SafeSetEndTime(endDate);

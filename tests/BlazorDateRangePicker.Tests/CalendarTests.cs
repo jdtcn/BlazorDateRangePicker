@@ -1,0 +1,265 @@
+using System.Globalization;
+
+namespace BlazorDateRangePicker.Tests;
+
+public class CalendarTests : PickerTestBase
+{
+    [Fact]
+    public void Two_consecutive_months_with_six_full_weeks_are_shown()
+    {
+        var cut = RenderMay();
+
+        Assert.Equal((2024, 5), Shown(cut.Instance.LeftCalendar));
+        Assert.Equal((2024, 6), Shown(cut.Instance.RightCalendar));
+        Assert.Equal(42, cut.FindAll(".left tbody td").Count);
+        Assert.Equal(31, cut.FindAll(".left tbody td:not(.ends)").Count);
+        Assert.Equal(30, cut.FindAll(".right tbody td:not(.ends)").Count);
+    }
+
+    [Theory]
+    [InlineData(DayOfWeek.Sunday, "Su", 28)]
+    [InlineData(DayOfWeek.Monday, "Mo", 29)]
+    [InlineData(DayOfWeek.Saturday, "Sa", 27)]
+    public void FirstDayOfWeek_shifts_header_and_grid(DayOfWeek first, string header, int firstCell)
+    {
+        var cut = RenderMay(p => p
+            .Add(x => x.FirstDayOfWeek, first)
+            .Add(x => x.Culture, new CultureInfo("en-US")
+            {
+                DateTimeFormat = { ShortestDayNames = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"] }
+            }));
+
+        Assert.Equal(header, Texts(cut, ".left thead tr:last-child th")[0]);
+        Assert.Equal(firstCell.ToString(), Texts(cut, ".left tbody td")[0]);
+    }
+
+    [Fact]
+    public void FirstDayOfWeek_can_be_changed_after_render()
+    {
+        var cut = RenderMay(p => p.Add(x => x.FirstDayOfWeek, DayOfWeek.Sunday));
+
+        cut.Render(p => p.Add(x => x.FirstDayOfWeek, DayOfWeek.Monday));
+        cut.Render();
+
+        Assert.Equal("29", Texts(cut, ".left tbody td")[0]);
+    }
+
+    [Fact]
+    public void Culture_sets_day_names_month_names_format_and_first_day()
+    {
+        var culture = CultureInfo.GetCultureInfo("de-DE");
+        var cut = RenderMay(p => p.Add(x => x.Culture, culture));
+
+        Assert.Equal(DayOfWeek.Monday, cut.Instance.FirstDayOfWeek);
+        Assert.Equal("10.05.2024 - 20.05.2024", cut.Find("input").GetAttribute("value"));
+        Assert.Equal(culture.DateTimeFormat.GetShortestDayName(DayOfWeek.Monday),
+            Texts(cut, ".left thead tr:last-child th")[0]);
+        Assert.Equal("Mai", cut.Find(".left .monthselect option[selected]").TextContent.Trim());
+    }
+
+    [Fact]
+    public void CustomDayNames_replace_culture_names()
+    {
+        List<string> names = ["1", "2", "3", "4", "5", "6", "7"];
+
+        Assert.Equal(names, Texts(RenderMay(p => p.Add(x => x.CustomDayNames, names)), ".left thead tr:last-child th"));
+    }
+
+    [Fact]
+    public void CustomDayNames_are_ignored_when_not_seven()
+    {
+        var cut = RenderMay(p => p.Add(x => x.CustomDayNames, ["1", "2"]));
+
+        Assert.Equal(7, cut.FindAll(".left thead tr:last-child th").Count);
+    }
+
+    [Fact]
+    public void Week_numbers_use_culture_rules()
+    {
+        // 1 January 2023 is a Sunday: the first week in en-US, week 52 of 2022 in ISO
+        var cut = Render<DateRangePicker>(p => p
+            .Add(x => x.StartDate, D(2023, 1, 10))
+            .Add(x => x.EndDate, D(2023, 1, 10))
+            .Add(x => x.ShowWeekNumbers, true)
+            .Add(x => x.WeekAbbreviation, "Wk"));
+
+        Assert.Equal("Wk", cut.Find(".left th.week").TextContent);
+        Assert.Equal(["53", "1", "2", "3", "4", "5"], Texts(cut, ".left td.week"));
+    }
+
+    [Fact]
+    public void ISO_week_numbers()
+    {
+        var cut = Render<DateRangePicker>(p => p
+            .Add(x => x.StartDate, D(2023, 1, 10))
+            .Add(x => x.EndDate, D(2023, 1, 10))
+            .Add(x => x.FirstDayOfWeek, DayOfWeek.Monday)
+            .Add(x => x.ShowISOWeekNumbers, true));
+
+        Assert.Equal(["52", "1", "2", "3", "4", "5"], Texts(cut, ".left td.week"));
+    }
+
+    [Fact]
+    public void Week_numbers_are_hidden_by_default() => Assert.Empty(RenderMay().FindAll(".week"));
+
+    [Fact]
+    public void Today_and_weekends_are_marked()
+    {
+        var cut = Render<DateRangePicker>();
+
+        Assert.Contains("today", Day(cut, DateTime.Today.Day).ClassList);
+        Assert.Contains("weekend", Day(RenderMay(), 11).ClassList);
+        Assert.DoesNotContain("weekend", Day(RenderMay(), 13).ClassList);
+    }
+
+    [Fact]
+    public void Independent_calendars_are_navigated_separately()
+    {
+        var cut = RenderMay();
+
+        cut.Find(".left th.prev").Click();
+        Assert.Equal((2024, 4), Shown(cut.Instance.LeftCalendar));
+        Assert.Equal((2024, 6), Shown(cut.Instance.RightCalendar));
+
+        cut.Find(".right th.next").Click();
+        cut.Find(".left th.next").Click();
+        Assert.Equal((2024, 5), Shown(cut.Instance.LeftCalendar));
+        Assert.Equal((2024, 7), Shown(cut.Instance.RightCalendar));
+    }
+
+    [Fact]
+    public void LinkedCalendars_move_together()
+    {
+        var cut = RenderMay(p => p.Add(x => x.LinkedCalendars, true));
+
+        Assert.Empty(cut.FindAll(".left th.next"));
+        Assert.Empty(cut.FindAll(".right th.prev"));
+
+        cut.Find(".right th.next").Click();
+        Assert.Equal((2024, 6), Shown(cut.Instance.LeftCalendar));
+        Assert.Equal((2024, 7), Shown(cut.Instance.RightCalendar));
+
+        cut.Find(".left th.prev").Click();
+        Assert.Equal((2024, 5), Shown(cut.Instance.LeftCalendar));
+        Assert.Equal((2024, 6), Shown(cut.Instance.RightCalendar));
+    }
+
+    [Fact]
+    public void Dropdowns_jump_to_month_and_year()
+    {
+        var cut = RenderMay();
+
+        cut.Find(".left .monthselect").Change("2");
+        cut.Find(".left .yearselect").Change("2020");
+
+        Assert.Equal((2020, 2), Shown(cut.Instance.LeftCalendar));
+        Assert.Equal(29, cut.FindAll(".left tbody td:not(.ends)").Count);
+    }
+
+    [Fact]
+    public void Dropdowns_can_be_hidden()
+    {
+        var cut = RenderMay(p => p.Add(x => x.ShowDropdowns, false));
+
+        Assert.Empty(cut.FindAll("select"));
+        Assert.Contains("May", cut.Find(".left th.month").TextContent);
+        Assert.Contains("2024", cut.Find(".left th.month").TextContent);
+    }
+
+    [Fact]
+    public void Min_and_max_date_limit_navigation_and_dropdowns()
+    {
+        var cut = RenderMay(p => p
+            .Add(x => x.MinDate, D(2024, 5, 5))
+            .Add(x => x.MaxDate, D(2024, 6, 15)));
+
+        Assert.Empty(cut.FindAll(".left th.prev"));
+        Assert.Empty(cut.FindAll(".right th.next"));
+        Assert.Equal(["2024"], Texts(cut, ".left .yearselect option"));
+        Assert.Equal(["5", "6"], cut.FindAll(".left .monthselect option:not([disabled])").Select(o => o.GetAttribute("value")));
+    }
+
+    [Fact]
+    public void Year_dropdown_clamps_month_to_the_allowed_period()
+    {
+        var cut = RenderMay(p => p
+            .Add(x => x.MinDate, D(2022, 8, 5))
+            .Add(x => x.MaxDate, D(2025, 2, 15)));
+
+        cut.Find(".left .yearselect").Change("2025");
+        Assert.Equal((2025, 2), Shown(cut.Instance.LeftCalendar));
+
+        cut.Find(".left .yearselect").Change("2022");
+        Assert.Equal((2022, 8), Shown(cut.Instance.LeftCalendar));
+    }
+
+    [Fact]
+    public async Task First_and_last_supported_months_do_not_overflow()
+    {
+        var cut = RenderMay();
+
+        await cut.InvokeAsync(() => cut.Instance.LeftCalendar.ChangeMonth(new DateTimeOffset(1, 1, 1, 12, 0, 0, TimeSpan.Zero)));
+        await cut.InvokeAsync(() => cut.Instance.RightCalendar.ChangeMonth(new DateTimeOffset(9999, 12, 1, 12, 0, 0, TimeSpan.Zero)));
+
+        Assert.Contains(cut.Instance.LeftCalendar.Calendar.SelectMany(r => r), d => d.OutOfRange);
+        Assert.Contains(cut.Instance.RightCalendar.Calendar.SelectMany(r => r), d => d.OutOfRange);
+    }
+
+    [Fact]
+    public void Month_change_events_are_raised()
+    {
+        var sync = 0;
+        var async = 0;
+        var cut = RenderMay(p => p
+            .Add(x => x.OnMonthChanged, () => sync++)
+            .Add(x => x.OnMonthChangedAsync, (CancellationToken _) => async++));
+        (sync, async) = (0, 0);
+
+        cut.Find(".left th.prev").Click();
+
+        Assert.Equal((1, 1), (sync, async));
+    }
+
+    [Fact]
+    public void Loading_state_lasts_until_the_latest_month_handler_completes()
+    {
+        var calls = new List<(CancellationToken Token, TaskCompletionSource Done)>();
+        var cut = RenderMay(p => p.Add(x => x.OnMonthChangedAsync, (CancellationToken ct) =>
+        {
+            calls.Add((ct, new TaskCompletionSource()));
+            return calls[^1].Done.Task;
+        }));
+        cut.InvokeAsync(() => calls[0].Done.SetResult());
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".daterangepicker.loading")));
+
+        _ = cut.Find(".left th.prev").ClickAsync();
+        _ = cut.Find(".left th.prev").ClickAsync();
+
+        Assert.True(calls[1].Token.IsCancellationRequested);
+        Assert.False(calls[2].Token.IsCancellationRequested);
+        Assert.Single(cut.FindAll(".daterangepicker.loading"));
+
+        cut.InvokeAsync(() => calls[1].Done.SetResult());
+        Assert.Single(cut.FindAll(".daterangepicker.loading"));
+
+        cut.InvokeAsync(() => calls[2].Done.SetResult());
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".daterangepicker.loading")));
+    }
+
+    [Theory]
+    [InlineData("next", 1, 0, 10, 6)]
+    [InlineData("prev", 1, 0, 10, 4)]
+    [InlineData("next", 31, 23, -10, 6)]
+    [InlineData("prev", 31, 23, -10, 4)]
+    public async Task Month_arrows_do_not_depend_on_the_UTC_offset(string arrow, int day, int hour, int offset, int expected)
+    {
+        var cut = RenderMay();
+        var month = new DateTimeOffset(2024, 5, day, hour, 0, 0, TimeSpan.FromHours(offset));
+        await cut.InvokeAsync(() => cut.Instance.LeftCalendar.ChangeMonth(month));
+        cut.Render();
+
+        cut.Find($".left th.{arrow}").Click();
+
+        Assert.Equal((2024, expected), Shown(cut.Instance.LeftCalendar));
+    }
+}

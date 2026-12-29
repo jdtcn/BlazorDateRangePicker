@@ -1,0 +1,112 @@
+name: Release
+
+# Started manually: Actions -> Release -> Run workflow
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Package version, for example 6.3.0 or 6.3.0-rc.1
+        required: true
+        type: string
+      dry-run:
+        description: Only test and build the package, publish nothing
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate version
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ inputs.version }}
+      DRY_RUN: ${{ inputs.dry-run }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: |
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?$ ]]; then
+            echo "::error::'$VERSION' is not a valid version"; exit 1
+          fi
+          if [[ "$DRY_RUN" != "true" && "$GITHUB_REF" != "refs/heads/master" ]]; then
+            echo "::error::Releases are published from master only"; exit 1
+          fi
+          if git rev-parse -q --verify "refs/tags/v$VERSION" > /dev/null; then
+            echo "::error::Tag v$VERSION already exists"; exit 1
+          fi
+
+  test:
+    needs: validate
+    uses: ./.github/workflows/ci.yml
+
+  pack:
+    name: Pack
+    needs: test
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+      - run: dotnet pack BlazorDateRangePicker -c Release -p:Version="$VERSION" -p:ContinuousIntegrationBuild=true -o artifacts
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package
+          path: artifacts/*.nupkg
+          if-no-files-found: error
+
+  publish:
+    name: Publish to NuGet
+    needs: pack
+    if: ${{ !inputs.dry-run }}
+    runs-on: ubuntu-latest
+    environment: nuget
+    permissions:
+      contents: write # tag and GitHub release
+      id-token: write # NuGet trusted publishing
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: package
+          path: artifacts
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+      - name: Get a short-lived NuGet key
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: ${{ vars.NUGET_USER }}
+      - name: Push
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: dotnet nuget push "artifacts/*.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
+      - name: Create the tag and the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prerelease=()
+          if [[ "$VERSION" == *-* ]]; then prerelease=(--prerelease); fi
+          gh release create "v$VERSION" artifacts/*.nupkg --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "$VERSION" --generate-notes "${prerelease[@]}"
+
+  demo:
+    name: Demo
+    needs: publish
+    # The demo shows the latest stable version
+    if: ${{ !inputs.dry-run && !contains(inputs.version, '-') }}
+    permissions:
+      contents: read
+      id-token: write # Azure login
+    uses: ./.github/workflows/deploy-demo.yml

@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  # The caller's name is used when the workflow is called from the release
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  unit:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            8.0.x
+            9.0.x
+            10.0.x
+            11.0.x
+      - run: dotnet build BlazorDateRangePicker.sln -c Release
+      - name: Test on all supported frameworks
+        run: >
+          dotnet test --project tests/BlazorDateRangePicker.Tests -c Release --no-build
+          --report-xunit-trx --coverage --coverage-output-format cobertura
+          --results-directory TestResults
+      - name: Check that the package can be created
+        run: dotnet pack BlazorDateRangePicker -c Release --no-build -o artifacts
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: unit-test-results
+          path: TestResults
+
+  e2e:
+    name: E2E (${{ matrix.browser }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    env:
+      BROWSER: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+      - run: dotnet build tests/BlazorDateRangePicker.E2E -c Release
+      - name: Install the browser
+        run: pwsh tests/BlazorDateRangePicker.E2E/bin/Release/net11.0/playwright.ps1 install --with-deps ${{ matrix.browser }}
+      - name: Test
+        run: >
+          dotnet test --project tests/BlazorDateRangePicker.E2E -c Release --no-build
+          --report-xunit-trx --results-directory TestResults
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: e2e-${{ matrix.browser }}
+          path: |
+            TestResults
+            **/TestResults/traces
