@@ -203,12 +203,18 @@ services.AddDateRangePicker(config => ..., configName: "CustomConfig");
 |Inline|bool|false|Inline mode if true.|
 |ResetOnClear|bool|true|Whether the picker should set dates to null when the user clears the input.|
 |TimePicker|bool|false|Adds select boxes to choose times in addition to dates.|
-|TimePicker24Hour|bool|true|Use 24-hour instead of 12-hour times, removing the AM/PM selection.|
+|TimePicker24Hour|bool|Depends on Culture|Use 24-hour instead of 12-hour times, removing the AM/PM selection.|
 |TimePickerIncrement|int|1|Increment of the minutes selection list for times (i.e. 30 to allow only selection of times ending in 0 or 30).|
 |TimePickerSeconds|bool|false|Show seconds in the timePicker.|
 |InitialStartTime|TimeSpan|TimeSpan.Zero|Initial start time value to show in the picker before any date selected|
 |InitialEndTime|TimeSpan|TimeSpan.FromDays(1).AddTicks(-1)|Initial end time value to show in the picker before any date selected|
 |TimeEnabledFunction|Func<DateTimeOffset?, Task<TimeSettings>>|null|Returns time available for selection.|
+|FirstDayOfWeek|DayOfWeek?|Depends on Culture|The day of the week to start from.|
+|CustomDayNames|List<string>|null|List of 7 day names to be displayed instead of those defined in the Culture.|
+|WeekAbbreviation|string|string.Empty|The text to display on the week number heading.|
+|CustomParseFunction|DateParsingDelegate|null|Custom function to parse the text typed into the input.|
+|Prerender|bool|true|Render the picker html before it is opened. When false, it is rendered on the first opening.|
+|Id|string|New Guid|The `id` attribute of the input field.|
 
 ## Events
 
@@ -223,6 +229,8 @@ services.AddDateRangePicker(config => ..., configName: "CustomConfig");
 |OnMonthChangedAsync|Task|An event that is invoked when left or right calendar's month changed and supports CancellationToken. Use this event handler to prepare the data for CustomDateFunction.|
 |OnSelectionStart|DateTimeOffset|An event that is invoked when StartDate is selected|
 |OnSelectionEnd|DateTimeOffset|An event that is invoked when EndDate is selected but before "Apply" button is clicked|
+|OnStartTimeChanged|TimeSpan|An event that is invoked when the start time is changed in the time picker|
+|OnEndTimeChanged|TimeSpan|An event that is invoked when the end time is changed in the time picker|
 
 ## Methods
 
@@ -254,7 +262,14 @@ public class DateRange
 
 ## Changelog
 
-## 6.2.0
+### 6.3.0
+
+1. Added net11 support, net10 dependencies updated from RC to release versions
+2. Fixed month arrows staying on the same month or skipping one, depending on the time zone
+3. Fixed the 12/24 hour format being inverted when `Culture` is passed as a parameter. If you set `TimePicker24Hour` only to work around it, you can remove it
+4. Fixed a typed range being ignored when only `MinSpan` or `MaxSpan` is set
+
+### 6.2.0
 
 1. Fixed calendars behavior when setting MaxDate (#115)
 2. Added net10 support
