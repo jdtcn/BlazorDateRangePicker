@@ -10,6 +10,7 @@ namespace BlazorDateRangePicker.E2E;
 /// <summary>
 /// Starts the browser and the applications under test once per test run.
 /// The browser is chosen with the BROWSER variable: chromium (default), firefox or webkit.
+/// Set DEMO_URL to run <see cref="WebAssemblyDemoTests"/> against a deployed demo instead of a local one.
 /// </summary>
 public sealed partial class E2EFixture : IAsyncLifetime
 {
@@ -38,7 +39,9 @@ public sealed partial class E2EFixture : IAsyncLifetime
 
         TestHostUrl = Start(_testHost);
         ServerDemoUrl = Start(_serverDemo);
-        ClientDemoUrl = await StartClientDemo();
+        ClientDemoUrl = Environment.GetEnvironmentVariable("DEMO_URL") is { Length: > 0 } deployed
+            ? deployed.TrimEnd('/') + "/"
+            : await StartClientDemo();
 
         // CI agents can be slow, a passing assertion does not wait
         SetDefaultExpectTimeout(15_000);

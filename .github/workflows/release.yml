@@ -100,3 +100,13 @@ jobs:
           if [[ "$VERSION" == *-* ]]; then prerelease=(--prerelease); fi
           gh release create "v$VERSION" artifacts/*.nupkg --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "$VERSION" --generate-notes "${prerelease[@]}"
+
+  demo:
+    name: Demo
+    needs: publish
+    # The demo shows the latest stable version
+    if: ${{ !inputs.dry-run && !contains(inputs.version, '-') }}
+    permissions:
+      contents: read
+      id-token: write # Azure login
+    uses: ./.github/workflows/deploy-demo.yml

@@ -1,0 +1,86 @@
+name: Deploy demo
+
+# Called by the release, can also be started manually: Actions -> Deploy demo -> Run workflow
+on:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-demo
+  cancel-in-progress: false
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DEMO_URL: https://blazordaterangepicker.azurewebsites.net
+
+jobs:
+  deploy:
+    name: Deploy to Azure
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: demo
+      url: https://blazordaterangepicker.azurewebsites.net
+    permissions:
+      contents: read
+      id-token: write # Azure login without a stored password
+    steps:
+      - name: Check the branch
+        if: github.ref != 'refs/heads/master'
+        run: |
+          echo "::error::The demo is deployed from master only"; exit 1
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+      - run: dotnet publish Demo.ClientSideApp -c Release -o publish
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - uses: azure/webapps-deploy@v3
+        with:
+          app-name: BlazorDateRangePicker
+          package: publish
+          clean: true # file names contain a hash, old ones would pile up
+      - name: Wait until the new version is served
+        run: |
+          # The name contains a hash of the library, a missing file gets index.html instead
+          file=$(basename publish/wwwroot/_framework/BlazorDateRangePicker.*.wasm)
+          for _ in {1..30}; do
+            type=$(curl -s -o /dev/null -m 30 -w '%{content_type}' "$DEMO_URL/_framework/$file" || true)
+            if [[ "$type" == application/wasm* ]]; then echo "$file is served"; exit 0; fi
+            sleep 10
+          done
+          echo "::error::$DEMO_URL does not serve $file"; exit 1
+
+  verify:
+    name: Test the deployed demo
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+      - run: dotnet build tests/BlazorDateRangePicker.E2E -c Release
+      - name: Install the browser
+        run: pwsh tests/BlazorDateRangePicker.E2E/bin/Release/net11.0/playwright.ps1 install --with-deps chromium
+      - name: Open every demo page
+        run: >
+          dotnet test --project tests/BlazorDateRangePicker.E2E -c Release --no-build
+          --filter-class BlazorDateRangePicker.E2E.WebAssemblyDemoTests
+          --report-xunit-trx --results-directory TestResults
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: demo-test-results
+          path: |
+            TestResults
+            **/TestResults/traces
