@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>E2E test host</title>
+    <base href="/" />
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="TestHost.styles.css" />
+    <style>
+        body { margin: 0; font-family: arial; }
+        input { width: 220px; box-sizing: border-box; }
+    </style>
+    <HeadOutlet />
+</head>
+<body>
+    <Router AppAssembly="typeof(App).Assembly">
+        <Found Context="route"><RouteView RouteData="route" /></Found>
+    </Router>
+    <script src="_framework/blazor.web.js"></script>
+</body>
+</html>

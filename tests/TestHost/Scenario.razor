@@ -1,0 +1,118 @@
+@page "/{Name}"
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+
+@* One page per scenario. Dates are fixed so that the tests do not depend on the current day. *@
+
+<h1 id="outside">@Name</h1>
+<p>Start: <span id="start">@Format(Start)</span></p>
+<p>End: <span id="end">@Format(End)</span></p>
+<p>Events: <span id="events">@string.Join(",", Events)</span></p>
+
+<div style="position: absolute; top: @(Top)px; left: @(Left)px">
+    @switch (Name)
+    {
+        case "range":
+            <DateRangePicker Id="picker" @bind-StartDate="Start" @bind-EndDate="End" CloseOnOutsideClick="!KeepOpen" LinkedCalendars="Linked"
+                             OnOpened="@(() => Events.Add("opened"))" OnClosed="@(() => Events.Add("closed"))"
+                             OnCancel="@(button => Events.Add(button ? "cancel" : "outside"))"
+                             OnReset="@(() => Events.Add("reset"))" OnRangeSelect="@(_ => Events.Add("range"))" />
+            break;
+        case "auto-apply":
+            <DateRangePicker Id="picker" @bind-StartDate="Start" @bind-EndDate="End" AutoApply="true" />
+            break;
+        case "single":
+            <DateRangePicker Id="picker" @bind-StartDate="Start" @bind-EndDate="End" SingleDatePicker="true" />
+            break;
+        case "position":
+            <DateRangePicker Id="picker" @bind-StartDate="Start" @bind-EndDate="End"
+                             Opens="Enum.Parse<SideType>(Opens)" Drops="Enum.Parse<DropsType>(Drops)" />
+            break;
+        case "ranges":
+            <DateRangePicker Id="picker" @bind-StartDate="Start" @bind-EndDate="End" Ranges="Ranges" />
+            break;
+        case "limits":
+            <DateRangePicker Id="picker" @bind-StartDate="Start" @bind-EndDate="End"
+                             MinDate="Date(5, 5)" MaxDate="Date(6, 15)" MinSpan="TimeSpan.FromDays(3)" MaxSpan="TimeSpan.FromDays(10)"
+                             DaysEnabledFunction="@(d => d.Day != 9)" />
+            break;
+        case "time":
+            <DateRangePicker Id="picker" @bind-StartDate="Start" @bind-EndDate="End" TimePicker="true" TimePicker24Hour="true"
+                             TimePickerIncrement="15" />
+            break;
+        case "inline":
+            <DateRangePicker @bind-StartDate="Start" @bind-EndDate="End" Inline="true" AutoApply="true" />
+            break;
+        case "no-prerender":
+            <DateRangePicker Id="picker" @bind-StartDate="Start" @bind-EndDate="End" Prerender="false" />
+            break;
+        case "templates":
+            <DateRangePicker @bind-StartDate="Start" @bind-EndDate="End">
+                <PickerTemplate>
+                    <button id="@context.Id" class="toggle" @onclick="context.Toggle">@context.FormattedRange</button>
+                </PickerTemplate>
+                <ButtonsTemplate>
+                    <button class="save" @onclick="context.ClickApply">Save</button>
+                </ButtonsTemplate>
+                <DayTemplate Context="item">D@(item.Day.Day)</DayTemplate>
+            </DateRangePicker>
+            break;
+        case "two":
+            <DateRangePicker Id="picker" @bind-StartDate="Start" @bind-EndDate="End" />
+            <div style="position: absolute; left: -300px; top: 0"><DateRangePicker Id="second" /></div>
+            break;
+        case "container":
+            <div style="transform: translate(30px, 20px)">
+                <DateRangePicker Id="picker" @bind-StartDate="Start" @bind-EndDate="End" Container="Container" />
+            </div>
+            break;
+        case "removable":
+            <button id="remove" @onclick="@(() => Removed = true)">Remove</button>
+            @if (!Removed)
+            {
+                <DateRangePicker Id="picker" @bind-StartDate="Start" @bind-EndDate="End" />
+            }
+            break;
+    }
+</div>
+
+@if (Tall)
+{
+    <div style="height: 3000px"></div>
+}
+
+<PickerContainer @ref="Container" />
+
+@code {
+    [Parameter] public string Name { get; set; }
+
+    [SupplyParameterFromQuery] public string Opens { get; set; }
+    [SupplyParameterFromQuery] public string Drops { get; set; }
+    [SupplyParameterFromQuery] public bool KeepOpen { get; set; }
+    [SupplyParameterFromQuery] public bool Linked { get; set; }
+    [SupplyParameterFromQuery] public bool Tall { get; set; }
+    [SupplyParameterFromQuery(Name = "left")] public int? LeftOverride { get; set; }
+
+    private int Left => LeftOverride ?? 500;
+    private int Top => 400;
+    private bool Removed { get; set; }
+    private PickerContainer Container { get; set; }
+    private DateTimeOffset? Start { get; set; } = Date(5, 10);
+    private DateTimeOffset? End { get; set; } = Date(5, 20);
+    private List<string> Events { get; } = [];
+
+    private Dictionary<string, DateRange> Ranges { get; } = new()
+    {
+        ["First week"] = new() { Start = Date(5, 1), End = Date(5, 7) },
+        ["June"] = new() { Start = Date(6, 1), End = Date(6, 30) }
+    };
+
+    private static DateTimeOffset Date(int month, int day) => new DateTime(2024, month, day);
+
+    private static string Format(DateTimeOffset? date) => date?.ToString("yyyy-MM-dd HH:mm") ?? "none";
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        // The container reference is only available after the first render
+        if (firstRender) StateHasChanged();
+    }
+}
