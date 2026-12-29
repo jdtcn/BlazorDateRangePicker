@@ -72,14 +72,20 @@ namespace BlazorDateRangePicker
         private Task PreviousMonth(bool enabled)
         {
             if (!enabled) return Task.CompletedTask;
-            return OnMonthChanged.InvokeAsync(CalendarData.Month.Subtract(CalendarData.Month.Offset).ToOffset(TimeSpan.Zero).AddMonths(-1));
+            return OnMonthChanged.InvokeAsync(AddMonths(-1));
         }
 
         private Task NextMonth(bool enabled)
         {
             if (!enabled) return Task.CompletedTask;
-            return OnMonthChanged.InvokeAsync(CalendarData.Month.Subtract(CalendarData.Month.Offset).ToOffset(TimeSpan.Zero).AddMonths(1));
+            return OnMonthChanged.InvokeAsync(AddMonths(1));
         }
+
+        /// <summary>
+        /// Counts from the month shown on screen, whatever the UTC offset of the date is
+        /// </summary>
+        private DateTimeOffset AddMonths(int months) =>
+            new DateTimeOffset(CalendarData.Month.DateTime, TimeSpan.Zero).AddMonths(months);
 
         private Task MonthSelected(int month)
         {
