@@ -345,23 +345,101 @@ public class ConcurrencyTests : PickerTestBase
         Assert.Equal(["1-8"], _log);
     }
 
-    [Fact]
-    public async Task Old_dates_from_the_parent_do_not_change_the_apply_in_progress()
+    // The parent accepts no new dates. It always passes its old dates.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Picker_shows_the_dates_of_a_parent_that_does_not_store_the_new_dates(bool single)
     {
         var cut = await RenderPage(p =>
         {
-            // The page stores the new date only after a slow operation. During this time, it renders with the old date.
-            p.Parameters["StartDateChanged"] = p.On<DateTimeOffset?>(async v => { await Task.Yield(); p.Start = v; });
-            p.Parameters["EndDateChanged"] = p.On<DateTimeOffset?>(async v => { await Task.Yield(); p.End = v; });
-            p.Parameters["OnRangeSelect"] = p.On<DateRange>(r => { _log.Add($"{r.Start.Day}-{r.End.Day}"); return Task.CompletedTask; });
+            if (single) p.Parameters["SingleDatePicker"] = true;
+            p.Parameters["StartDateChanged"] = p.On<DateTimeOffset?>(async _ => await Task.Yield());
+            p.Parameters["EndDateChanged"] = p.On<DateTimeOffset?>(async _ => await Task.Yield());
         });
         await Open(cut);
 
-        await Select(cut, 1, 3);
+        if (single) await cut.InvokeAsync(() => cut.Instance.Picker.ClickDate(D(2024, 5, 3)));
+        else await Select(cut, 1, 3);
 
-        Assert.Equal((1, 3), Bound(cut));
-        Assert.Equal((1, 3), Displayed(cut));
-        Assert.Equal(["1-3"], _log);
+        Assert.Equal((10, single ? 10 : 20), Displayed(cut));
+        Assert.Contains("start-date", Day(cut, 10).ClassList);
+        Assert.DoesNotContain("active", Day(cut, 3).ClassList);
+    }
+
+    [Fact]
+    public async Task Handler_of_a_canceled_click_does_not_change_the_apply_in_progress()
+    {
+        var (applyGate, clickGate) = (new TaskCompletionSource(), new TaskCompletionSource());
+        var click = Task.CompletedTask;
+        var cut = await RenderPage(p =>
+        {
+            p.StartChanged = () => applyGate.Task;
+            p.Parameters["SingleDatePicker"] = true;
+            p.Parameters["AutoApply"] = false;
+            p.Parameters["OnSelectionStart"] = p.On<DateTimeOffset>(_ => click);
+        });
+        await Open(cut);
+        Day(cut, 3).Click();
+        var applying = cut.Find(".applyBtn").ClickAsync();
+        await Open(cut);
+        click = clickGate.Task;
+        Day(cut, 15).Click();
+        await ClickOutside(cut);
+
+        await cut.InvokeAsync(clickGate.SetResult);
+        await cut.InvokeAsync(applyGate.SetResult);
+        await applying;
+
+        Assert.Equal((3, 3), Bound(cut));
+        Assert.Equal((3, 3), Displayed(cut));
+    }
+
+    // The custom click function of the demo sets the two dates to null before it calls the function of the picker.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Custom_click_does_not_change_the_apply_in_progress(bool cancel)
+    {
+        var gate = new TaskCompletionSource();
+        var cut = await RenderPage(p => p.StartChanged = () => gate.Task);
+        await Open(cut);
+        var applying = Select(cut, 12, 15);
+        await Open(cut);
+        await cut.InvokeAsync(() =>
+        {
+            var picker = cut.Instance.Picker;
+            picker.TStartDate = picker.TEndDate = null;
+            return picker.ClickDate(D(2024, 5, 20));
+        });
+        if (cancel) await ClickOutside(cut);
+
+        await cut.InvokeAsync(gate.SetResult);
+        await applying;
+
+        Assert.Equal((12, 15), Bound(cut));
+        Assert.Equal(cancel ? (12, 15) : (20, null), Displayed(cut));
+    }
+
+    [Fact]
+    public async Task AutoApply_does_not_apply_a_new_selection_that_is_not_complete()
+    {
+        var gate = new TaskCompletionSource();
+        var cut = await RenderPage(p =>
+        {
+            p.Parameters["AutoApply"] = true;
+            p.Parameters["OnSelectionEnd"] = p.On<DateTimeOffset>(_ => gate.Task);
+        });
+        await Open(cut);
+        Day(cut, 12).Click();
+        Day(cut, 15).Click();
+        Day(cut, 25).Click();
+
+        await cut.InvokeAsync(gate.SetResult);
+
+        Assert.Equal((10, 20), Bound(cut));
+        Assert.Equal((25, null), Displayed(cut));
+        Assert.True(cut.Instance.Picker.Visible);
     }
 
     [Theory]

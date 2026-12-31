@@ -165,23 +165,6 @@ public class SelectionTests : PickerTestBase
     }
 
     [Fact]
-    public void Reported_range_is_the_selected_one_when_the_parent_renders_between_the_events()
-    {
-        DateRange selected = null;
-        IRenderedComponent<DateRangePicker> cut = null;
-        cut = RenderMay(p => p
-            // The parent does not use the new start date and passes the old start date again.
-            .Add(x => x.StartDateChanged, _ => cut.Render(b => b.Add(x => x.StartDate, D(2024, 5, 10))))
-            .Add(x => x.OnRangeSelect, v => selected = v));
-
-        ClickDay(cut, 12);
-        ClickDay(cut, 14);
-        Apply(cut);
-
-        Assert.Equal((12, 14), (selected.Start.Day, selected.End.Day));
-    }
-
-    [Fact]
     public async Task SingleDatePicker_without_AutoApply_waits_for_the_button()
     {
         var applied = 0;
