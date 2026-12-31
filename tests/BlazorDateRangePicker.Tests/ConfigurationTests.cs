@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace BlazorDateRangePicker.Tests;
@@ -164,6 +165,62 @@ public class ConfigurationTests : PickerTestBase
         cut.Render(p => p.Add(x => x.MaxDate, null));
 
         Assert.Contains("available", Day(cut, 26).ClassList);
+    }
+
+    // The README has the same list.
+    private static readonly string[] RemovedByNull =
+    [
+        nameof(DateRangePicker.StartDate), nameof(DateRangePicker.EndDate), nameof(DateRangePicker.MinDate), nameof(DateRangePicker.MaxDate),
+        nameof(DateRangePicker.MinSpan), nameof(DateRangePicker.MaxSpan), nameof(DateRangePicker.InitialStartTime), nameof(DateRangePicker.InitialEndTime),
+        nameof(DateRangePicker.Ranges), nameof(DateRangePicker.CustomDayNames), nameof(DateRangePicker.CustomDateClass),
+        nameof(DateRangePicker.DaysEnabledFunction), nameof(DateRangePicker.DaysEnabledFunctionAsync),
+        nameof(DateRangePicker.TimeEnabledFunction), nameof(DateRangePicker.CustomParseFunction)
+    ];
+
+    private static object ConfigValue(PropertyInfo property) => property.Name switch
+    {
+        nameof(DateRangePicker.DateFormat) => "yyyy/MM/dd",
+        nameof(DateRangePicker.Ranges) => new Dictionary<string, DateRange> { ["Day"] = new() { Start = D(2024, 5, 1), End = D(2024, 5, 1) } },
+        nameof(DateRangePicker.CustomDayNames) => new List<string> { "1", "2", "3", "4", "5", "6", "7" },
+        nameof(DateRangePicker.DaysEnabledFunction) => (Func<DateTimeOffset, bool>)(_ => true),
+        nameof(DateRangePicker.DaysEnabledFunctionAsync) => (Func<DateTimeOffset, Task<bool>>)(_ => Task.FromResult(true)),
+        nameof(DateRangePicker.CustomDateFunction) => (Func<DateTimeOffset, object>)(_ => true),
+        nameof(DateRangePicker.TimeEnabledFunction) => (Func<DateTimeOffset?, Task<TimeSettings>>)(_ => Task.FromResult(new TimeSettings())),
+        nameof(DateRangePicker.CustomParseFunction) => (DateRangePicker.DateParsingDelegate)((string _, out DateTimeOffset start, out DateTimeOffset end) =>
+        {
+            start = end = default;
+            return (false, false);
+        }),
+        _ when property.PropertyType == typeof(string) => "text",
+        _ when property.PropertyType == typeof(bool?) => !((bool?)property.GetValue(new DateRangePickerConfig()) ?? false),
+        _ when property.PropertyType == typeof(TimeSpan?) => TimeSpan.FromHours(9),
+        _ when property.PropertyType == typeof(DateTimeOffset?) => D(2024, 5, 10, 9),
+        _ when property.PropertyType == typeof(int?) => 5,
+        _ when property.PropertyType == typeof(DayOfWeek?) => DayOfWeek.Wednesday,
+        _ when property.PropertyType == typeof(SideType?) => SideType.Left,
+        _ when property.PropertyType == typeof(DropsType?) => DropsType.Up,
+        _ when property.PropertyType == typeof(CultureInfo) => CultureInfo.GetCultureInfo("de-DE"),
+        _ => throw new InvalidOperationException($"Add a value for {property.Name}.")
+    };
+
+    public static TheoryData<string> ConfigProperties => new(typeof(DateRangePickerConfig).GetProperties()
+        .Select(p => p.Name)
+        .Where(n => n is not (nameof(DateRangePickerConfig.Name) or nameof(DateRangePickerConfig.Attributes))));
+
+    [Theory]
+    [MemberData(nameof(ConfigProperties))]
+    public void Null_after_the_first_render_removes_only_the_documented_values_of_the_config(string name)
+    {
+        var inConfig = typeof(DateRangePickerConfig).GetProperty(name);
+        var value = ConfigValue(inConfig);
+        Services.AddDateRangePicker(c => inConfig.SetValue(c, value));
+        var inPicker = typeof(DateRangePicker).GetProperty(name);
+
+        var cut = Render<DateRangePicker>(p => p.TryAdd<object>(name, null));
+        Assert.Equal(value, inPicker.GetValue(cut.Instance));
+        cut.Render(p => p.TryAdd<object>(name, null));
+
+        Assert.Equal(RemovedByNull.Contains(name) ? null : value, inPicker.GetValue(cut.Instance));
     }
 
     [Theory]

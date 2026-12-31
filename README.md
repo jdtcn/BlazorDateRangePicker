@@ -162,7 +162,10 @@ services.AddDateRangePicker(config => ..., configName: "CustomConfig");
 <DateRangePicker Config="CustomConfig" />
 ````
 
-If a property is null in the markup, the picker uses the value from the config. Thus, `MinDate="null"` does not remove the limit of the config.
+To use a value from the config, do not set the property in the markup. If a property is null in the markup, the result is different for two groups of properties:
+
+* Null removes the value of the config when the parent renders the picker again: `StartDate`, `EndDate`, `MinDate`, `MaxDate`, `MinSpan`, `MaxSpan`, `InitialStartTime`, `InitialEndTime`, `Ranges`, `CustomDayNames`, `CustomDateClass`, `DaysEnabledFunction`, `DaysEnabledFunctionAsync`, `TimeEnabledFunction` and `CustomParseFunction`. Only the first render uses the value from the config.
+* For all other properties of the config, the picker uses the value from the config on each render.
 
 If the config and the picker do not set `Culture`, the picker uses `CultureInfo.CurrentCulture` of the user.
 
@@ -330,7 +333,7 @@ Corrections:
 4. Popup: `Open`, `Close` and `Toggle` did not update the picker when code called them. The popup did not move when its size changed. A click on the input did not open the popup again if the input had the focus.
 5. When Blazor removed a picker, its event listeners stayed in the browser and its popup stayed in `PickerContainer`.
 6. When an asynchronous handler was slow or failed, a calendar could show days of different months or stay in the loading state. Week numbers caused an exception when a day function was asynchronous.
-7. When the parent set a property to null, the second render caused an exception or removed the default value.
+7. When the parent set a property to null, the second render caused an exception or removed the default value. For the properties that null can still remove, see [Use one config for all pickers](#use-one-config-for-all-pickers).
 8. ISO week numbers were incorrect when the first day of the week was not Monday.
 
 Changes of behavior. Make sure that they do not cause problems in your application:

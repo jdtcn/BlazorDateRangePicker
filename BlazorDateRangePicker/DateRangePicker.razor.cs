@@ -546,22 +546,7 @@ namespace BlazorDateRangePicker
 
             // The result of a custom parser is the same for midnight and for a date without a time.
             var hasTime = CustomParseFunction == null && FormatHasTime;
-
-            if (single) endDate = startDate;
             if (!ApplyLimits(ref startDate, ref endDate, hasTime)) return;
-
-            if (!hasTime)
-            {
-                if (startDate.TimeOfDay == TimeSpan.Zero) startDate = SafeSetStartTime(startDate);
-                if (endDate.TimeOfDay == TimeSpan.Zero) endDate = SafeSetEndTime(endDate);
-
-                if (TimePicker == true)
-                {
-                    // The times from the time picker change the length of the span. Thus, examine the limits again.
-                    if (endDate.Date == startDate.Date && endDate.DateTime < startDate.DateTime) endDate = startDate;
-                    if (!ApplyLimits(ref startDate, ref endDate, hasTime: true)) return;
-                }
-            }
 
             if (await IsTypedDayDisabled(startDate) || await IsTypedDayDisabled(endDate)) return;
             if (version != _selectionVersion) return;
@@ -574,52 +559,66 @@ namespace BlazorDateRangePicker
         }
 
         /// <summary>
-        /// Moves the typed dates into the limits. Returns false if this is not possible.
+        /// Sets the times of the typed dates and moves the dates into the limits. Returns false if this is not possible.
+        /// A date without a time gets the same time as after a click on the day. After this step, the method examines the spans.
         /// MinDate and MaxDate are limits for days, but MinSpan and MaxSpan also include the time.
         /// The method compares local times without the offset. Thus, a change to or from summer time does not change the length of a span.
-        /// If the text has no time, the method uses midnight, and the caller sets the time.
         /// </summary>
         private bool ApplyLimits(ref DateTimeOffset startDate, ref DateTimeOffset endDate, bool hasTime)
         {
-            if (startDate.Date < MinDate?.Date) startDate = ToLocal(MinDate.Value.Date);
+            var single = SingleDatePicker == true;
+            var ordered = startDate.DateTime <= endDate.DateTime;
 
-            if (SingleDatePicker == true)
+            if (startDate.Date < MinDate?.Date) startDate = ToLocal(MinDate.Value.Date);
+            if (single && startDate.Date > MaxDate?.Date) startDate = ToLocal(MaxDate.Value.Date);
+
+            var startWithoutTime = !hasTime && startDate.TimeOfDay == TimeSpan.Zero;
+            var endWithoutTime = !hasTime && endDate.TimeOfDay == TimeSpan.Zero;
+            if (startWithoutTime) startDate = SafeSetStartTime(startDate);
+
+            if (single)
             {
-                if (startDate.Date > MaxDate?.Date) startDate = ToLocal(MaxDate.Value.Date);
                 endDate = startDate;
             }
             else
             {
-                if (endDate.Date > MaxDate?.Date)
-                {
-                    endDate = hasTime ? SafeSetEndTime(MaxDate.Value) : ToLocal(MaxDate.Value.Date);
-                    // On the same day, the end time of the picker can be before the start time in the text.
-                    if (endDate.Date == startDate.Date && endDate.DateTime < startDate.DateTime) endDate = startDate;
-                }
+                if (endDate.Date > MaxDate?.Date) endDate = SafeSetEndTime(MaxDate.Value);
+                else if (endWithoutTime) endDate = SafeSetEndTime(endDate);
 
-                if (MaxSpan.HasValue)
-                {
-                    var limit = AddSpan(startDate.DateTime, MaxSpan.Value);
-                    if (hasTime)
-                    {
-                        if (endDate.DateTime > limit) endDate = ToLocal(limit);
-                    }
-                    else if (endDate.DateTime >= limit && limit != DateTime.MaxValue)
-                    {
-                        endDate = ToLocal(limit.AddTicks(-1).Date);
-                    }
-                }
+                // On the same day, the end time of the picker can be before the start time.
+                if (ordered && endDate.Date == startDate.Date && endDate.DateTime < startDate.DateTime) endDate = startDate;
 
-                if (MinSpan.HasValue)
-                {
-                    var limit = AddSpan(startDate.DateTime, MinSpan.Value);
-                    if (endDate.DateTime < limit) endDate = ToLocal(hasTime ? limit : limit.Date);
-                }
+                ApplySpans(startDate, ref endDate, endWithoutTime, fullDays: TimePicker != true && startWithoutTime && endWithoutTime);
             }
 
             return startDate.DateTime <= endDate.DateTime
                 && !(startDate.Date < MinDate?.Date)
                 && !(endDate.Date > MaxDate?.Date);
+        }
+
+        /// <summary>
+        /// If the end is outside the spans, moves it to the limit.
+        /// If the text has no end time, the end moves to the day of the limit and keeps the time from the picker.
+        /// But if this time is also outside the spans, the end is the limit.
+        /// </summary>
+        private void ApplySpans(DateTimeOffset startDate, ref DateTimeOffset endDate, bool endWithoutTime, bool fullDays)
+        {
+            var maxLimit = MaxSpan.HasValue ? AddSpan(startDate.DateTime, MaxSpan.Value) : DateTime.MaxValue;
+            if (endDate.DateTime > maxLimit)
+            {
+                // For a date without a time, midnight is the end of the previous day.
+                endDate = ToLocal(endWithoutTime && maxLimit.TimeOfDay == TimeSpan.Zero ? maxLimit.AddTicks(-1) : maxLimit);
+                var end = SafeSetEndTime(endDate);
+                if (fullDays || (endWithoutTime && end.DateTime >= startDate.DateTime && end.DateTime <= maxLimit)) endDate = end;
+            }
+
+            var minLimit = MinSpan.HasValue ? AddSpan(startDate.DateTime, MinSpan.Value) : DateTime.MinValue;
+            if (endDate.DateTime < minLimit)
+            {
+                endDate = ToLocal(minLimit);
+                var end = SafeSetEndTime(endDate);
+                if (fullDays || (endWithoutTime && end.DateTime >= minLimit && end.DateTime <= maxLimit)) endDate = end;
+            }
         }
 
         private static DateTime AddSpan(DateTime date, TimeSpan span) =>

@@ -236,6 +236,46 @@ public class InputTests : PickerTestBase
         Assert.Equal((D(2024, 5, 15, 18), D(2024, 5, 16, 18)), (cut.Instance.StartDate, cut.Instance.EndDate));
     }
 
+    // The picker starts on 10 May at 18:00.
+    [Theory]
+    [InlineData(24, 12, "5/10/2024 - 5/11/2024", 11, 12)] // The calendar permits the same range.
+    [InlineData(24, 12, "5/10/2024 - 5/20/2024", 11, 12)] // The end moves to the last day in the span and keeps its time.
+    [InlineData(24, 20, "5/10/2024 - 5/11/2024", 11, 18)] // The end time is outside the span. Thus, the end is the limit.
+    [InlineData(2, 12, "5/10/2024 - 5/11/2024", 10, 20)] // The end time is before the start. Thus, the end is the limit.
+    public void MaxSpan_starts_at_the_time_of_the_time_picker(int maxHours, int endTime, string text, int endDay, int endHour)
+    {
+        var cut = Render<DateRangePicker>(p => p
+            .Add(x => x.TimePicker, true)
+            .Add(x => x.InitialStartTime, TimeSpan.FromHours(18))
+            .Add(x => x.InitialEndTime, TimeSpan.FromHours(endTime))
+            .Add(x => x.MaxSpan, TimeSpan.FromHours(maxHours)));
+
+        cut.Find("input").Input(text);
+
+        Assert.Equal((D(2024, 5, 10, 18), D(2024, 5, endDay, endHour)), (cut.Instance.StartDate, cut.Instance.EndDate));
+    }
+
+    [Fact]
+    public async Task Typed_days_give_the_same_range_as_clicks()
+    {
+        IRenderedComponent<DateRangePicker> RenderTimes() => Render<DateRangePicker>(p => p
+            .Add(x => x.TimePicker, true)
+            .Add(x => x.MaxSpan, TimeSpan.FromDays(1))
+            .Add(x => x.StartDate, D(2024, 5, 1, 18))
+            .Add(x => x.EndDate, D(2024, 5, 2, 12)));
+        var clicked = RenderTimes();
+        var typed = RenderTimes();
+
+        await Open(clicked);
+        ClickDay(clicked, 10);
+        ClickDay(clicked, 11);
+        Apply(clicked);
+        typed.Find("input").Input("5/10/2024 - 5/11/2024");
+
+        Assert.Equal((D(2024, 5, 10, 18), D(2024, 5, 11, 12)), (clicked.Instance.StartDate, clicked.Instance.EndDate));
+        Assert.Equal((clicked.Instance.StartDate, clicked.Instance.EndDate), (typed.Instance.StartDate, typed.Instance.EndDate));
+    }
+
     [Fact]
     public async Task Slow_answer_about_an_older_text_is_ignored()
     {
@@ -259,6 +299,7 @@ public class InputTests : PickerTestBase
     [InlineData(null, 8, "05/12/2024 10:00 - 05/12/2024 18:00", 12, 18)]
     [InlineData(null, 8, "05/12/2024 10:00 - 05/12/2024 20:00", 12, 18)]
     [InlineData(null, 72, "05/12/2024 10:00 - 05/20/2024 20:00", 15, 10)]
+    [InlineData(null, 38, "05/12/2024 10:00 - 05/20/2024 20:00", 14, 0)]
     [InlineData(48, null, "05/12/2024 10:00 - 05/13/2024 10:00", 14, 10)]
     public void Spans_limit_the_typed_end_to_the_time(int? minHours, int? maxHours, string text, int day, int hour)
     {
@@ -362,5 +403,29 @@ public class InputTests : PickerTestBase
         cut.Find("input").Input("july");
 
         Assert.Equal("7/1/2024 - 7/31/2024", cut.Instance.FormattedRange);
+    }
+
+    [Theory]
+    [InlineData(false, null)]
+    [InlineData(true, null)]
+    [InlineData(false, 2)]
+    public void MaxDate_does_not_make_the_range_of_a_custom_parser_empty(bool timePicker, int? maxHours)
+    {
+        DateRangePicker.DateParsingDelegate parse = (string value, out DateTimeOffset start, out DateTimeOffset end) =>
+        {
+            start = D(2024, 5, 10, 9);
+            end = D(2024, 5, 12, 17);
+            return (true, true);
+        };
+        var cut = Render<DateRangePicker>(p => p
+            .Add(x => x.TimePicker, timePicker)
+            .Add(x => x.MaxDate, D(2024, 5, 10))
+            .Add(x => x.MaxSpan, maxHours.HasValue ? TimeSpan.FromHours(maxHours.Value) : null)
+            .Add(x => x.CustomParseFunction, parse));
+
+        cut.Find("input").Input("may");
+
+        var expectedEnd = maxHours.HasValue ? D(2024, 5, 10, 9 + maxHours.Value) : D(2024, 5, 11).AddTicks(-1);
+        Assert.Equal((D(2024, 5, 10, 9), expectedEnd), (cut.Instance.StartDate, cut.Instance.EndDate));
     }
 }
