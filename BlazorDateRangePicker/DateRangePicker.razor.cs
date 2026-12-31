@@ -12,6 +12,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Runtime.ExceptionServices;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
@@ -645,34 +646,76 @@ namespace BlazorDateRangePicker
         private CancellationTokenSource RunningTaskToken;
         private async Task MonthChanged(DateTimeOffset? leftDate, DateTimeOffset? rightDate)
         {
+            // Before the first await, otherwise an older change that is still running could cancel this one
+            var previous = RunningTaskToken;
+            var cts = RunningTaskToken = new CancellationTokenSource();
+            var token = cts.Token;
+            previous?.Cancel();
+            previous?.Dispose();
+
             Loading = true;
+            try
+            {
+                if (leftDate.HasValue) LeftCalendar.SetMonth(leftDate.Value);
+                if (rightDate.HasValue) RightCalendar.SetMonth(rightDate.Value);
+                await RecalculateAsync();
+                if (token.IsCancellationRequested) return;
 
-            if (leftDate.HasValue)
-            {
-                await LeftCalendar.ChangeMonth(leftDate.Value);
-            }
-            if (rightDate.HasValue)
-            {
-                await RightCalendar.ChangeMonth(rightDate.Value);
-            }
+                await OnMonthChanged.InvokeAsync(null);
+                if (token.IsCancellationRequested) return;
 
-            if (RunningTaskToken != null)
-            {
-                RunningTaskToken.Cancel();
-                RunningTaskToken.Dispose();
-                RunningTaskToken = null;
-            }
+                if (OnMonthChangedAsync.HasDelegate)
+                {
+                    await OnMonthChangedAsync.InvokeAsync(token);
+                    if (token.IsCancellationRequested) return;
 
-            RunningTaskToken = new CancellationTokenSource();
-            var cts = RunningTaskToken;
-            await OnMonthChanged.InvokeAsync(null);
-            var task = OnMonthChangedAsync.InvokeAsync(RunningTaskToken.Token);
-            await task;
-            if (!cts.IsCancellationRequested)
-            {
-                Loading = false;
-                StateHasChanged();
+                    // The handler loads the data the day functions work with
+                    await RecalculateAsync();
+                }
             }
+            finally
+            {
+                if (ReferenceEquals(RunningTaskToken, cts))
+                {
+                    Loading = false;
+                    await InvokeAsync(StateHasChanged);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Clicks on days and changes of select boxes cannot return a task,
+        /// this method passes their exceptions to the renderer as if they did
+        /// </summary>
+        internal async void Observe(Task task)
+        {
+            try
+            {
+                await task;
+            }
+            catch (Exception ex)
+            {
+                // Not an error for event handlers of components either
+                if (task.IsCanceled) return;
+
+#if NET8_0_OR_GREATER
+                await DispatchExceptionAsync(ex);
+#else
+                // An exception thrown while rendering reaches ErrorBoundary, wait for the current render to finish
+                await Task.Yield();
+                _pendingException = ExceptionDispatchInfo.Capture(ex);
+                await InvokeAsync(StateHasChanged);
+#endif
+            }
+        }
+
+        private ExceptionDispatchInfo _pendingException;
+
+        private void ThrowPendingException()
+        {
+            var pending = _pendingException;
+            _pendingException = null;
+            pending?.Throw();
         }
 
         private async Task StartTimeChanged(TimeSpan start)

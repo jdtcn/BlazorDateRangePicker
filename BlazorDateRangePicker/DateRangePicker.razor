@@ -4,6 +4,7 @@
     * license: Licensed under the MIT license. See http://www.opensource.org/licenses/mit-license.php
 *@
 
+@{ ThrowPendingException(); }
 @if (PickerTemplate == null && Inline != true)
 {
     <input id="@Id" type="text" @attributes="CombinedAttributes" value="@FormattedRange" @oninput="OnTextInput" @onfocusin="Open" @onfocusout="LostFocus" />

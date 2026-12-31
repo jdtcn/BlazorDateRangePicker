@@ -98,8 +98,8 @@
                         continue;
                     }
 
-                    if (dt.Hover == null) dt.Hover = () => OnMouseOverDate(dt.Day);
-                    if (dt.Click == null) dt.Click = () => ClickDate(dt);
+                    if (dt.Hover == null) dt.Hover = () => Picker.Observe(OnMouseOverDate(dt.Day));
+                    if (dt.Click == null) dt.Click = () => Picker.Observe(ClickDate(dt));
 
                     <td class="@(Picker.Loading ? "disabled" : dt.ClassNames)" 
                         @onmouseover="@dt.Hover" 

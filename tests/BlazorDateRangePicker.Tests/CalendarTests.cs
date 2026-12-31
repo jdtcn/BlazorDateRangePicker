@@ -1,4 +1,5 @@
 using System.Globalization;
+using Microsoft.AspNetCore.Components;
 
 namespace BlazorDateRangePicker.Tests;
 
@@ -365,6 +366,86 @@ public class CalendarTests : PickerTestBase
 
         cut.InvokeAsync(() => calls[2].Done.SetResult());
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".daterangepicker.loading")));
+    }
+
+    [Fact]
+    public void Cells_are_disabled_while_loading()
+    {
+        var loading = Task.CompletedTask;
+        var cut = RenderMay(p => p.Add(x => x.OnMonthChangedAsync, (CancellationToken _) => loading));
+        var done = new TaskCompletionSource();
+        loading = done.Task;
+
+        _ = cut.Find(".left th.prev").ClickAsync();
+        Assert.Equal(84, cut.FindAll("tbody td.disabled").Count);
+
+        cut.InvokeAsync(() => done.SetResult());
+        cut.WaitForAssertion(() => Assert.Equal(84, cut.FindAll("tbody td.available").Count));
+    }
+
+    [Fact]
+    public async Task Loading_ends_when_the_handler_throws()
+    {
+        var fail = false;
+        var cut = RenderMay(p => p.Add(x => x.OnMonthChangedAsync,
+            (CancellationToken _) => fail ? throw new InvalidOperationException("handler") : Task.CompletedTask));
+        fail = true;
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => cut.Find(".left th.prev").ClickAsync());
+
+        Assert.Empty(cut.FindAll(".daterangepicker.loading"));
+    }
+
+    [Fact]
+    public async Task Loading_ends_when_the_handler_is_canceled()
+    {
+        var cancel = false;
+        var cut = RenderMay(p => p.Add(x => x.OnMonthChangedAsync,
+            (CancellationToken _) => cancel ? Task.FromCanceled(new CancellationToken(true)) : Task.CompletedTask));
+        cancel = true;
+
+        try { await cut.Find(".left th.prev").ClickAsync(); }
+        catch (OperationCanceledException) { }
+
+        Assert.Empty(cut.FindAll(".daterangepicker.loading"));
+    }
+
+    [Fact]
+    public void Days_are_recalculated_after_the_month_handler()
+    {
+        // A handler without a component, nobody but the picker itself can update the calendar
+        var enabled = false;
+        var picker = RenderMay(p => p
+            .Add(x => x.DaysEnabledFunction, _ => enabled)
+            .Add(x => x.OnMonthChangedAsync, new EventCallback<CancellationToken>(null, (CancellationToken _) => { enabled = true; })));
+
+        Assert.Equal(84, picker.FindAll("tbody td.available").Count);
+    }
+
+    [Fact]
+    public async Task Older_month_change_does_not_cancel_the_latest_one()
+    {
+        var march = new TaskCompletionSource();
+        var slow = false;
+        var loads = new List<(int Month, CancellationToken Token)>();
+        var cut = RenderMay(p => p.Add(x => x.LinkedCalendars, true));
+        cut.Render(p => p
+            .Add(x => x.DaysEnabledFunctionAsync, async d =>
+            {
+                if (slow && d.Month == 3) await march.Task;
+                return true;
+            })
+            .Add(x => x.OnMonthChangedAsync, (CancellationToken token) => loads.Add((cut.Instance.LeftCalendar.Month.Month, token))));
+        slow = true;
+
+        cut.Find(".left .monthselect").Change("3");
+        cut.Find(".left .monthselect").Change("6");
+        await cut.InvokeAsync(() => march.SetResult());
+
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".daterangepicker.loading")));
+        var load = Assert.Single(loads);
+        Assert.Equal((6, false), (load.Month, load.Token.IsCancellationRequested));
+        Assert.Equal(((2024, 6), (2024, 7)), (Shown(cut.Instance.LeftCalendar), Shown(cut.Instance.RightCalendar)));
     }
 
     [Theory]

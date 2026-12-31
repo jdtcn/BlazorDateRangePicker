@@ -108,7 +108,7 @@ namespace BlazorDateRangePicker
                  // Hidden seconds must not get into the result
                  + TimeSpan.FromSeconds(Picker.TimePickerSeconds == true ? s ?? Second : 0);
 
-            TimeChanged.InvokeAsync(Time);
+            Picker.Observe(TimeChanged.InvokeAsync(Time));
         }
     }
 

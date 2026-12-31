@@ -31,13 +31,13 @@ namespace BlazorDateRangePicker
         private int CurrentMonth
         {
             get => CalendarData.Month.Month;
-            set => MonthSelected(value);
+            set => Picker.Observe(MonthSelected(value));
         }
 
         private int CurrentYear
         {
             get => CalendarData.Month.Year;
-            set => YearSelected(value);
+            set => Picker.Observe(YearSelected(value));
         }
 
         private bool PrevBtnVisible =>
