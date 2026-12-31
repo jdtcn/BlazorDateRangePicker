@@ -345,8 +345,6 @@ Changes of behavior. Make sure that they do not cause problems in your applicati
 8. When the user moves the focus out of the picker with the Tab key, the picker closes in the same way as after a click outside it.
 9. The picker implements `IAsyncDisposable`. If a derived class has its own `DisposeAsync`, it must call `base.DisposeAsync()`.
 10. The picker does not use `DayTemplate` for the cells before 01/01/0001 and after 31/12/9999.
-11. On net10, the package uses `Microsoft.Extensions.Validation` 10.0.16. On net7, it uses `Microsoft.AspNetCore.Components.Web` 7.0.14. The older versions have known vulnerabilities. If NuGet shows the error NU1605, update the package in the error message.
-
 ### 6.3.0
 
 1. Added support for net11. The net10 dependencies are now release versions.

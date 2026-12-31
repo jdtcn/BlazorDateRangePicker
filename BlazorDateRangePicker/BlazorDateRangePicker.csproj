@@ -41,7 +41,7 @@
     <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="6.0.29" />
   </ItemGroup>
   <ItemGroup Condition="$(TargetFramework.StartsWith('net7'))">
-    <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="7.0.14" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="7.0.0" />
   </ItemGroup>
   <ItemGroup Condition="$(TargetFramework.StartsWith('net8'))">
     <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="8.0.0" />
@@ -51,8 +51,6 @@
   </ItemGroup>
   <ItemGroup Condition="$(TargetFramework.StartsWith('net10.0'))">
     <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="10.0.0" />
-    <!-- Version 10.0.0 has a vulnerability: GHSA-rqwp-67g9-2w53. Remove this line when Components.Web is 10.0.16 or later. -->
-    <PackageReference Include="Microsoft.Extensions.Validation" Version="10.0.16" />
   </ItemGroup>
   <ItemGroup Condition="$(TargetFramework.StartsWith('net11.0'))">
     <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="11.0.0" />
