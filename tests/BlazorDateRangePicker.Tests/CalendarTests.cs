@@ -369,6 +369,35 @@ public class CalendarTests : PickerTestBase
     }
 
     [Fact]
+    public void Linked_calendars_start_on_consecutive_months()
+    {
+        var cut = Render<DateRangePicker>(p => p
+            .Add(x => x.LinkedCalendars, true)
+            .Add(x => x.StartDate, D(2024, 5, 10))
+            .Add(x => x.EndDate, D(2024, 9, 1)));
+
+        Assert.Equal(((2024, 5), (2024, 6)), (Shown(cut.Instance.LeftCalendar), Shown(cut.Instance.RightCalendar)));
+    }
+
+    [Fact]
+    public void First_render_shows_the_selected_month_and_raises_one_event()
+    {
+        var months = new List<(int, int)>();
+        var events = 0;
+
+        RenderMay(p => p
+            .Add(x => x.OnMonthChanged, () => events++)
+            .Add(x => x.ButtonsTemplate, picker =>
+            {
+                months.Add(Shown(picker.LeftCalendar));
+                return "<i></i>";
+            }));
+
+        Assert.Equal((2024, 5), months[0]);
+        Assert.Equal(1, events);
+    }
+
+    [Fact]
     public void Cells_are_disabled_while_loading()
     {
         var loading = Task.CompletedTask;

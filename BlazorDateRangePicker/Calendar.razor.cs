@@ -135,7 +135,8 @@ namespace BlazorDateRangePicker
 
         private Task OnMouseOverDate(DateTimeOffset date)
         {
-            if (Picker.HoverDate != date)
+            // Only a range that is being selected is highlighted
+            if (!Picker.TEndDate.HasValue && Picker.HoverDate != date)
             {
                 return OnHoverDate.InvokeAsync(date);
             }

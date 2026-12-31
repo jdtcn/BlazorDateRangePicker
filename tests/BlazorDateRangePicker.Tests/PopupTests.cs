@@ -97,6 +97,29 @@ public class PopupTests : PickerTestBase
         Assert.Contains("inline", cut.Find(".daterangepicker").ClassList);
     }
 
+    [Fact]
+    public void Inline_picker_ignores_disabled_prerender()
+    {
+        var cut = RenderMay(p => p.Add(x => x.Inline, true).Add(x => x.Prerender, false));
+
+        Assert.Single(cut.FindAll(".daterangepicker"));
+    }
+
+    [Fact]
+    public async Task Removed_picker_releases_its_dotnet_reference()
+    {
+        var cut = RenderMay(p => p.Add(x => x.Id, "anchor"));
+        await Open(cut);
+        var call = Assert.Single(Module.Invocations["addClickOutsideEvent"]);
+        Assert.Equal([cut.Instance.ContainerId, "anchor"], call.Arguments.Take(2));
+        var reference = Assert.IsType<Microsoft.JSInterop.DotNetObjectReference<DateRangePicker>>(call.Arguments[2]);
+        Assert.Same(cut.Instance, reference.Value);
+
+        await DisposeComponentsAsync();
+
+        Assert.Throws<ObjectDisposedException>(() => reference.Value);
+    }
+
     [Theory]
     [InlineData(true, 5)]
     [InlineData(false, 3)]

@@ -246,13 +246,37 @@ public class SelectionTests : PickerTestBase
     }
 
     [Fact]
+    public void Events_are_raised_in_order()
+    {
+        var log = new List<string>();
+        var cut = RenderMay(p => p
+            .Add(x => x.StartDateChanged, _ => log.Add("start"))
+            .Add(x => x.EndDateChanged, _ => log.Add("end"))
+            .Add(x => x.OnRangeSelect, _ => log.Add("range"))
+            .Add(x => x.OnClosed, () => log.Add("closed")));
+
+        ClickDay(cut, 1);
+        ClickDay(cut, 2);
+        Apply(cut);
+
+        Assert.Equal(["closed", "start", "end", "range"], log);
+    }
+
+    [Fact]
     public void Hover_is_ignored_when_the_range_is_complete()
     {
-        var cut = RenderMay();
+        var calls = 0;
+        var cut = RenderMay(p => p.Add(x => x.DaysEnabledFunction, _ =>
+        {
+            calls++;
+            return true;
+        }));
+        calls = 0;
 
         Day(cut, 25).MouseOver();
 
         Assert.Null(cut.Instance.HoverDate);
+        Assert.Equal(0, calls);
     }
 
     [Fact]

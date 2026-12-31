@@ -230,6 +230,14 @@ namespace BlazorDateRangePicker
 
             LeftCalendar = new CalendarType(this, SideType.Left);
             RightCalendar = new CalendarType(this, SideType.Right);
+
+            if (Prerender == true)
+            {
+                // The first render already shows the right months, see AdjustCalendars
+                var (left, right) = MonthsOfSelection();
+                LeftCalendar.SetMonth(left);
+                RightCalendar.SetMonth(right);
+            }
         }
 
         private static readonly TimeSpan EndOfDay = TimeSpan.FromDays(1) - TimeSpan.FromTicks(1);
@@ -995,6 +1003,21 @@ namespace BlazorDateRangePicker
         {
             Prerender = true;
 
+            var (left, right) = MonthsOfSelection();
+
+            // The first time always: the handlers of the month change load the initial data
+            var needAdjust = !_adjusted || !IsSameMonth(LeftCalendar.Month, left) || !IsSameMonth(RightCalendar.Month, right);
+            _adjusted = true;
+
+            if (needAdjust) await MonthChanged(left, right);
+        }
+
+        private bool _adjusted;
+
+        private static bool IsSameMonth(DateTimeOffset a, DateTimeOffset b) => a.Year == b.Year && a.Month == b.Month;
+
+        private (DateTimeOffset Left, DateTimeOffset Right) MonthsOfSelection()
+        {
             // Nothing is selected: show today or the nearest month with available dates
             DateTimeOffset defaultMonth = DateTime.Today;
             if (defaultMonth.Date > MaxDate?.Date) defaultMonth = MaxDate.Value;
@@ -1005,25 +1028,9 @@ namespace BlazorDateRangePicker
                 ? AddMonths(newLeftMonth, 1)
                 : (TEndDate ?? AddMonths(newLeftMonth, 1));
 
-            if (newLeftMonth.Month == newRightMonth.Month
-                && newLeftMonth.Year == newRightMonth.Year)
-            {
-                if (newRightMonth < DateTime.MaxValue.AddMonths(-1))
-                {
-                    newRightMonth = newRightMonth.AddMonths(1);
-                }
-            }
+            if (IsSameMonth(newLeftMonth, newRightMonth)) newRightMonth = AddMonths(newRightMonth, 1);
 
-            var needAdjust =
-                LeftCalendar?.Month.Month != newLeftMonth.Month
-                || LeftCalendar?.Month.Year != newLeftMonth.Year
-                || RightCalendar?.Month.Month != newRightMonth.Month
-                || RightCalendar?.Month.Year != newRightMonth.Year;
-
-            if (needAdjust)
-            {
-                await MonthChanged(newLeftMonth, newRightMonth);
-            }
+            return (newLeftMonth, newRightMonth);
         }
 
         /// <summary>
