@@ -79,6 +79,36 @@ public class RangesTests : PickerTestBase
         Assert.Equal("Custom Range", cut.Find(".ranges li.active").TextContent);
     }
 
+    [Theory]
+    [InlineData(false, "Custom Range", "5/14/2024 - 5/16/2024")]
+    [InlineData(true, "Custom Range", "5/14/2024 - 5/16/2024")]
+    [InlineData(false, "Selected", "5/10/2024 - 5/20/2024")]
+    public void Label_belongs_to_the_new_range_in_OnRangeSelect(bool click, string expected, string text)
+    {
+        string label = null;
+        IRenderedComponent<DateRangePicker> cut = null;
+        cut = RenderMay(p => p
+            .Add(x => x.Ranges, Ranges)
+            .Add(x => x.AlwaysShowCalendars, true)
+            .Add(x => x.OnRangeSelect, _ => label = cut.Instance.ChosenLabel));
+        cut.Find(".ranges li").Click();
+        Assert.Equal("First week", label);
+
+        if (click)
+        {
+            ClickDay(cut, 14);
+            ClickDay(cut, 16);
+            Apply(cut);
+        }
+        else
+        {
+            cut.Find("input").Input(text);
+        }
+
+        Assert.Equal(expected, label);
+        Assert.Equal(expected, cut.Find(".ranges li.active").TextContent);
+    }
+
     [Fact]
     public async Task There_is_no_label_without_ranges()
     {

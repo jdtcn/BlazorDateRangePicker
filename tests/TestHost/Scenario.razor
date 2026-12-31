@@ -82,6 +82,7 @@
             break;
         case "changed-id":
             <button id="change" @onclick="@(() => Changed = true)">Change</button>
+            <span id="hover" @onmouseover="@(() => Changed = true)">Hover</span>
             <DateRangePicker Id="@(Changed ? "picker2" : "picker")" />
             break;
         case "own-escape":

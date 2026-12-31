@@ -222,7 +222,8 @@ namespace BlazorDateRangePicker
             }
 
             // Highlight the dates between the start date and the date under the pointer.
-            if ((dt.Date >= Picker.TStartDate?.Date && dt.Date < Picker.HoverDate?.Date) || dt.Date == Picker.HoverDate?.Date)
+            var hoverDate = Picker.TEndDate == null ? Picker.HoverDate?.Date : null;
+            if ((dt.Date >= Picker.TStartDate?.Date && dt.Date < hoverDate) || dt.Date == hoverDate)
             {
                 classes.Add("in-range");
             }
@@ -244,14 +245,18 @@ namespace BlazorDateRangePicker
         /// Compares local times without the UTC offset, because the offset must not move the limits.
         /// The time of the end date is not known at this step. Thus, noon represents the day.
         /// The user can select the start day again if the time to the end of this day is more than the minimum span.
+        /// If the two spans are almost equal, it is possible that no day is in them. Then the user can select the last day in the maximum span.
         /// </summary>
         private (bool tooClose, bool tooFar) CheckSpan(DateTime day, DateTime start)
         {
             if (day < start.Date) return (false, false);
-            if (day == start.Date) return (Picker.MinSpan >= TimeSpan.FromDays(1) - start.TimeOfDay, false);
 
             var span = day.AddHours(12) - start;
-            return (span < Picker.MinSpan, span > Picker.MaxSpan);
+            var isStartDay = day == start.Date;
+            var tooClose = isStartDay ? Picker.MinSpan >= TimeSpan.FromDays(1) - start.TimeOfDay : span < Picker.MinSpan;
+            var isLastDay = Picker.MinSpan <= Picker.MaxSpan && span + TimeSpan.FromDays(1) > Picker.MaxSpan;
+
+            return (tooClose && !isLastDay, !isStartDay && span > Picker.MaxSpan);
         }
 
         internal async Task<bool> IsDayDisabled(DateTimeOffset date)

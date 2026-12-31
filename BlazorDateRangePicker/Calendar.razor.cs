@@ -141,7 +141,8 @@ namespace BlazorDateRangePicker
 
         private Task ClickDate(CalendarItem dt)
         {
-            if (dt.Disabled) return Task.CompletedTask;
+            // While the picker loads a month, it shows all days as disabled.
+            if (dt.Disabled || Picker.Loading) return Task.CompletedTask;
             return OnClickDate.InvokeAsync(dt.Day);
         }
 

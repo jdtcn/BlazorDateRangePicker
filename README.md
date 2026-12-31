@@ -339,6 +339,11 @@ Corrections:
 6. When an asynchronous handler was slow or failed, a calendar could show days of different months or stay in the loading state. Week numbers caused an exception when a day function was asynchronous.
 7. When the parent set a property to null, the second render caused an exception or removed the default value. For the properties that null can still remove, see [Use one config for all pickers](#use-one-config-for-all-pickers).
 8. ISO week numbers were incorrect when the first day of the week was not Monday.
+9. If `MinSpan` and `MaxSpan` were equal, the user could not select an end date in the calendar.
+10. In `OnRangeSelect`, `ChosenLabel` could be the label of the previous range.
+11. The days between the start date and the pointer stayed highlighted after the user selected a predefined range.
+12. If `Id` changed while the popup was open, a click outside did not close the popup.
+13. On a slow connection, the popup stayed open if the user left the input with the Tab key before the popup opened.
 
 Changes of behavior. Make sure that they do not cause problems in your application:
 
@@ -361,6 +366,10 @@ Changes of behavior. Make sure that they do not cause problems in your applicati
 17. If the parent renders and passes `Visible="false"` again, an open popup stays open.
 18. `OnClosed` occurs immediately after the popup is hidden. It does not wait for asynchronous day functions.
 19. The picker calls more functions of its script: `removeListeners` when the popup closes, and `addKeyboard` for an inline picker. If your tests use bUnit in strict mode, add these calls. The HTML also has new attributes, thus update your snapshots.
+20. If `TimePicker` is on, `MinSpan` and `MaxSpan` also apply to clicks and to changes of the time. If the end is outside the limits, it moves to the limit. It does not move after `MaxDate`.
+21. The user cannot select a day while the picker shows the loading state.
+22. If the focus leaves the input before the popup opens, the popup does not open. This does not apply if `CloseOnOutsideClick` is off.
+
 ### 6.3.0
 
 1. Added support for net11. The net10 dependencies are now release versions.

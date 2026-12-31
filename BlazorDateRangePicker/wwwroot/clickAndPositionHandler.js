@@ -12,12 +12,17 @@ const gap = 7;
 const buttons = '[data-date], .ranges li, .calendar-table th[role=button]';
 
 export function addClickOutsideEvent(elementId, parentId, dotnetHelper) {
-    listen({ id: elementId, parentId, helper: dotnetHelper });
+    listen({
+        id: elementId,
+        helper: dotnetHelper,
+        // The id of the anchor can change while the popup is open.
+        get parentId() { return document.getElementById(elementId)?.dataset.anchor ?? parentId; }
+    });
 }
 
 export function getPickerPosition(elementId, parentId, drops, opens) {
-    const picker = pickers.get(elementId) ?? { id: elementId };
-    Object.assign(picker, { parentId, drops, opens });
+    const picker = pickers.get(elementId) ?? { id: elementId, parentId };
+    Object.assign(picker, { drops, opens });
     if (!document.getElementById(parentId)) {
         console.warn(`DateRangePicker: There is no element with the id "${parentId}". Set id="@context.Id" on the root element in PickerTemplate.`);
     }
@@ -181,22 +186,23 @@ function setTabStop(grid, date) {
 
 // Close the popup only after the Tab key. A click on a button also moves the focus.
 // If the button calls Toggle(), it must find the popup open.
+// On a slow connection, the server can open the popup before the browser shows it. Thus, do not examine if the popup is visible.
 function onFocusOut(picker, e) {
     const tabbed = picker.tab;
     picker.tab = false;
     if (!tabbed || !e.relatedTarget) return;
     const container = document.getElementById(picker.id);
     const anchor = document.getElementById(picker.parentId);
-    if (container && isVisible(container) && !container.contains(e.relatedTarget) && !anchor?.contains(e.relatedTarget)) close(picker);
+    if (container && !container.contains(e.relatedTarget) && !anchor?.contains(e.relatedTarget)) close(picker);
 }
 
 function onKeyDown(picker, element, e) {
     const container = document.getElementById(picker.id);
+    picker.tab = e.key === 'Tab';
     // During the input of a text with an IME, the keys operate the IME.
     if (e.defaultPrevented || e.isComposing || !container || !isVisible(container)) return;
     const inPopup = element === container;
     picker.keyboard = true;
-    picker.tab = e.key === 'Tab';
     if (e.ctrlKey || e.altKey || e.metaKey) return;
 
     let handled = true;

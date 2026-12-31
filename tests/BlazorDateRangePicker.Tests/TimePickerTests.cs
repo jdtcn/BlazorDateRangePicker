@@ -217,6 +217,34 @@ public class TimePickerTests : PickerTestBase
         Assert.Equal(new TimeSpan(18, 59, 0), end);
     }
 
+    // The first range is 15 May 09:00 - 20:00.
+    [Theory]
+    [InlineData(".right", "9", 2, null, null, 9, 15, 11)] // The end is too close. It moves to the minimum limit.
+    [InlineData(".right", "23", null, 12, null, 9, 15, 21)] // The end is too far. It moves to the maximum limit.
+    [InlineData(".left", "18", 10, null, null, 18, 16, 4)] // The new start moves the end to the next day.
+    [InlineData(".left", "18", 10, null, 15, 18, 15, 20)] // MaxDate does not permit the next day.
+    public void Changed_time_keeps_the_range_in_the_spans(
+        string side, string hour, int? minHours, int? maxHours, int? maxDay, int startHour, int endDay, int endHour)
+    {
+        TimeSpan? reported = TimeSpan.FromHours(20);
+        var cut = Render<DateRangePicker>(p => p
+            .Add(x => x.TimePicker, true)
+            .Add(x => x.TimePicker24Hour, true)
+            .Add(x => x.StartDate, D(2024, 5, 15, 9))
+            .Add(x => x.EndDate, D(2024, 5, 15, 20))
+            .Add(x => x.MinSpan, minHours.HasValue ? TimeSpan.FromHours(minHours.Value) : null)
+            .Add(x => x.MaxSpan, maxHours.HasValue ? TimeSpan.FromHours(maxHours.Value) : null)
+            .Add(x => x.MaxDate, maxDay.HasValue ? D(2024, 5, maxDay.Value) : null)
+            .Add(x => x.OnEndTimeChanged, v => reported = v));
+
+        cut.Find($"{side} .hourselect").Change(hour);
+
+        Assert.Equal((D(2024, 5, 15, startHour), D(2024, 5, endDay, endHour)), (cut.Instance.TStartDate, cut.Instance.TEndDate));
+        Assert.Equal(TimeSpan.FromHours(endHour), reported);
+        Assert.Equal(endHour.ToString(), Selected(cut, ".right .hourselect"));
+        Assert.Contains("end-date", Day(cut, endDay).ClassList);
+    }
+
     [Fact]
     public void End_of_the_day_can_be_selected_again()
     {

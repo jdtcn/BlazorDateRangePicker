@@ -544,7 +544,7 @@ namespace BlazorDateRangePicker
 
             TStartDate = startDate;
             TEndDate = single ? startDate : endDate;
-            KeepOrder();
+            CorrectEnd();
             EditText = null;
             await ClickApply(null);
         }
@@ -606,7 +606,9 @@ namespace BlazorDateRangePicker
             var minLimit = MinSpan.HasValue ? AddSpan(startDate.DateTime, MinSpan.Value) : DateTime.MinValue;
             if (endDate.DateTime < minLimit)
             {
-                endDate = ToLocal(minLimit);
+                // If the full day of the minimum limit is too long, use the last full day in the maximum span.
+                var tooLong = fullDays && SafeSetEndTime(ToLocal(minLimit)).DateTime > maxLimit;
+                endDate = ToLocal(tooLong ? maxLimit.AddTicks(-1) : minLimit);
                 var end = SafeSetEndTime(endDate);
                 if (fullDays || (endWithoutTime && end.DateTime >= minLimit && end.DateTime <= maxLimit)) endDate = end;
             }
@@ -659,6 +661,8 @@ namespace BlazorDateRangePicker
         public void LostFocus(FocusEventArgs _)
         {
             EditText = null;
+            // The user left the input before the popup opened, for example with a fast Tab on a slow connection. Stop the opening.
+            if (CloseOnOutsideClick == true) _opening = null;
         }
 
         public virtual async Task Reset()
@@ -814,7 +818,7 @@ namespace BlazorDateRangePicker
 
         private async Task StartTimeChanged(TimeSpan start)
         {
-            var previousEnd = EndTime;
+            var (previousEnd, previousDay) = (EndTime, TEndDate?.Date);
 
             _selectionVersion++;
             StartTime = start;
@@ -824,7 +828,8 @@ namespace BlazorDateRangePicker
                 EndTime = start;
                 TEndDate = TStartDate;
             }
-            KeepOrder();
+            CorrectEnd();
+            if (TEndDate?.Date != previousDay) await RecalculateAsync();
 
             await OnStartTimeChanged.InvokeAsync(start);
             if (EndTime != previousEnd) await OnEndTimeChanged.InvokeAsync(EndTime);
@@ -832,6 +837,8 @@ namespace BlazorDateRangePicker
 
         private async Task EndTimeChanged(TimeSpan end)
         {
+            var previousDay = TEndDate?.Date;
+
             _selectionVersion++;
             EndTime = end;
             TEndDate = TEndDate.HasValue ? SafeSetEndTime(TEndDate.Value) : null;
@@ -840,21 +847,33 @@ namespace BlazorDateRangePicker
                 StartTime = end;
                 TStartDate = TEndDate;
             }
-            KeepOrder();
+            CorrectEnd();
+            if (TEndDate?.Date != previousDay) await RecalculateAsync();
 
             await OnEndTimeChanged.InvokeAsync(EndTime);
         }
 
         /// <summary>
         /// Moves the end to the start if the two dates are the same day and the end time is before the start time.
+        /// With the time picker, also moves the end into the spans, but not after MaxDate.
         /// </summary>
-        private void KeepOrder()
+        private void CorrectEnd()
         {
-            if (TStartDate?.Date == TEndDate?.Date && TStartDate?.DateTime > TEndDate?.DateTime)
+            if (TStartDate == null || TEndDate == null) return;
+
+            var (start, end) = (TStartDate.Value, TEndDate.Value);
+            if (start.Date == end.Date && start.DateTime > end.DateTime) end = start;
+
+            if (TimePicker == true && SingleDatePicker != true)
             {
-                TEndDate = TStartDate;
-                EndTime = StartTime;
+                var corrected = end;
+                ApplySpans(start, ref corrected, endWithoutTime: false, fullDays: false);
+                if (!(corrected.Date > MaxDate?.Date)) end = corrected;
             }
+
+            if (end == TEndDate) return;
+            TEndDate = end;
+            EndTime = end.TimeOfDay;
         }
 
         public virtual async Task ClickDate(DateTimeOffset date)
@@ -874,7 +893,7 @@ namespace BlazorDateRangePicker
             {
                 // The user selects the end date.
                 TEndDate = SafeSetEndTime(date);
-                KeepOrder();
+                CorrectEnd();
                 await OnSelectionEnd.InvokeAsync(TEndDate.Value);
             }
 
@@ -935,6 +954,8 @@ namespace BlazorDateRangePicker
             }
 
             ReadDates();
+            HoverDate = null;
+            if (Ranges?.Count > 0) ChosenLabel = LabelOfSelection() ?? (TStartDate.HasValue ? CustomRangeLabel : null);
             try
             {
                 await Close();
@@ -1048,14 +1069,10 @@ namespace BlazorDateRangePicker
 
             SyncTimes();
 
-            // More than one range can have the same days. Keep the range that the user selected.
-            var selectedLabels = Ranges?
-                .Where(r => r.Value.Start.Date == TStartDate?.Date && r.Value.End.Date == TEndDate?.Date)
-                .Select(r => r.Key)
-                .ToList();
-            if (selectedLabels?.Count > 0)
+            var label = LabelOfSelection();
+            if (label != null)
             {
-                if (!selectedLabels.Contains(ChosenLabel)) ChosenLabel = selectedLabels[0];
+                ChosenLabel = label;
                 if (AlwaysShowCalendars != true) CalendarsVisible = false;
             }
             else if (CalendarsVisible || AlwaysShowCalendars == true)
@@ -1088,6 +1105,20 @@ namespace BlazorDateRangePicker
             await InvokeAsync(StateHasChanged);
             await OnOpened.InvokeAsync(null);
             if (AutoAdjustCalendars == true || Prerender != true) await AdjustCalendars();
+        }
+
+        /// <summary>
+        /// Returns the label of the predefined range that has the selected days, or null.
+        /// </summary>
+        private string LabelOfSelection()
+        {
+            var labels = Ranges?
+                .Where(r => r.Value.Start.Date == TStartDate?.Date && r.Value.End.Date == TEndDate?.Date)
+                .Select(r => r.Key)
+                .ToList();
+
+            // More than one range can have the same days. Keep the range that the user selected.
+            return labels?.Contains(ChosenLabel) == true ? ChosenLabel : labels?.FirstOrDefault();
         }
 
         public virtual async Task AdjustCalendars()

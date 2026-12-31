@@ -29,9 +29,12 @@ public abstract class DemoTests(E2EFixture fixture) : E2ETest(fixture)
         {
             var inputs = await Page.Locator("input.form-control").AllAsync();
             Assert.NotEmpty(inputs);
-            foreach (var input in inputs) await input.FocusAsync();
-            // FocusAsync does not close the pickers that are already open.
-            await Expect(visible).ToHaveCountAsync(inputs.Count);
+            for (var i = 0; i < inputs.Count; i++)
+            {
+                await inputs[i].FocusAsync();
+                // FocusAsync does not close the pickers that are already open. But it stops an opening that is in progress.
+                await Expect(visible).ToHaveCountAsync(i + 1);
+            }
         }
         await Expect(visible.First).ToBeVisibleAsync();
 

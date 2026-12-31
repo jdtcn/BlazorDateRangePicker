@@ -368,6 +368,45 @@ public class PopupTests(E2EFixture fixture) : E2ETest(fixture)
     }
 
     [Fact]
+    public async Task Outside_click_works_when_the_id_changes_while_the_popup_is_open()
+    {
+        await Open("changed-id");
+        await Page.Locator("#hover").HoverAsync();
+        await Expect(Page.Locator("#picker2")).ToBeVisibleAsync();
+        await Expect(Popup).ToBeVisibleAsync();
+
+        await Page.Locator("#outside").ClickAsync();
+
+        await Expect(Popup).ToBeHiddenAsync();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Fast_tab_on_a_slow_connection_does_not_leave_the_popup_open(bool afterTheScript)
+    {
+        // Each message to the server waits. Thus, the popup opens after the user leaves the input.
+        await Page.AddInitScriptAsync("""
+            const send = WebSocket.prototype.send;
+            WebSocket.prototype.send = function (data) {
+                const copy = typeof data === 'string' ? data : data.slice(0);
+                setTimeout(() => { if (this.readyState === 1) send.call(this, copy); }, 300);
+            };
+            """);
+        await GoTo("range");
+        await Input.FocusAsync();
+        // The script sets the position immediately before the server shows the popup.
+        if (afterTheScript) await Page.WaitForFunctionAsync("document.querySelector('.daterangepicker').style.top !== ''");
+
+        await Page.Keyboard.PressAsync("Tab");
+
+        await Expect(Page.Locator("#after")).ToBeFocusedAsync();
+        await Page.WaitForTimeoutAsync(2500);
+        await Expect(Popup).ToBeHiddenAsync();
+        await Expect(Page.Locator("#after")).ToBeFocusedAsync();
+    }
+
+    [Fact]
     public async Task Missing_id_in_the_template_is_reported()
     {
         await GoTo("template-without-id");
