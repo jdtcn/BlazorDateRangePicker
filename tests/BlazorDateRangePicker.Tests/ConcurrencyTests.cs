@@ -149,6 +149,27 @@ public class ConcurrencyTests : PickerTestBase
         Assert.Equal([$"{expected.Item1}-{expected.Item2}"], _log);
     }
 
+    // The application can change the two dates after it gets the end date.
+    [Fact]
+    public async Task OnRangeSelect_has_the_dates_that_the_parent_changes_in_EndDateChanged()
+    {
+        var cut = await RenderPage(p =>
+        {
+            p.Parameters["EndDateChanged"] = p.On<DateTimeOffset?>(async _ =>
+            {
+                (p.Start, p.End) = (D(2024, 5, 1), D(2024, 5, 31));
+                await Task.Yield();
+            });
+            p.Parameters["OnRangeSelect"] = p.On<DateRange>(r => { _log.Add($"{r.Start.Day}-{r.End.Day}"); return Task.CompletedTask; });
+        });
+        await Open(cut);
+
+        await Select(cut, 12, 15);
+
+        Assert.Equal((1, 31), Displayed(cut));
+        Assert.Equal(["1-31"], _log);
+    }
+
     // The application can set the property of the picker directly. It can also set the same end date as before.
     [Theory]
     [InlineData(18)]

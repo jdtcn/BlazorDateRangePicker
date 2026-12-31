@@ -214,6 +214,7 @@ namespace BlazorDateRangePicker
 
             _config.CopyProperties(this);
             ConfigAttributes = _config.Attributes;
+            _receivedCulture = Culture;
 
             _defaultAutoApply = _config.AutoApply ?? (SingleDatePicker == true && TimePicker == false ? true : null);
             _defaultShowOnlyOneCalendar = _config.ShowOnlyOneCalendar ?? (SingleDatePicker == true ? true : null);
@@ -249,8 +250,9 @@ namespace BlazorDateRangePicker
         private bool? _defaultAutoApply;
         private bool? _defaultShowOnlyOneCalendar;
 
-        // The last applied culture. The flags show which values come from it: the date format, the clock and the first day of the week.
-        private CultureInfo _appliedCulture;
+        // The last culture from the parent or the config. The flags show which values come from a culture:
+        // the date format, the clock and the first day of the week.
+        private CultureInfo _receivedCulture;
         private bool _cultureFormat;
         private bool _cultureClock;
         private bool _cultureFirstDay;
@@ -298,22 +300,19 @@ namespace BlazorDateRangePicker
             CustomDateFunction ??= _config.CustomDateFunction;
             Culture ??= _config.Culture;
 
-            var cultureChanged = !ReferenceEquals(Culture, _appliedCulture);
-            _appliedCulture = Culture;
-
-            if (string.IsNullOrEmpty(DateFormat) || (_cultureFormat && cultureChanged))
+            if (string.IsNullOrEmpty(DateFormat))
             {
                 _cultureFormat = string.IsNullOrEmpty(_config.DateFormat);
                 DateFormat = _cultureFormat ? Culture.DateTimeFormat.ShortDatePattern : _config.DateFormat;
             }
 
-            if (TimePicker24Hour == null || (_cultureClock && cultureChanged))
+            if (TimePicker24Hour == null)
             {
                 _cultureClock = _config.TimePicker24Hour == null;
                 TimePicker24Hour = _config.TimePicker24Hour ?? !Uses12HourClock(Culture);
             }
 
-            if (FirstDayOfWeek == null || (_cultureFirstDay && cultureChanged))
+            if (FirstDayOfWeek == null)
             {
                 _cultureFirstDay = _config.FirstDayOfWeek == null;
                 FirstDayOfWeek = _config.FirstDayOfWeek ?? Culture.DateTimeFormat.FirstDayOfWeek;
@@ -428,11 +427,26 @@ namespace BlazorDateRangePicker
             if (parameters.TryGetValue(nameof(TimePicker24Hour), out bool? _)) _cultureClock = false;
             if (parameters.TryGetValue(nameof(FirstDayOfWeek), out DayOfWeek? _)) _cultureFirstDay = false;
 
-            // The popup can open and close without the parent. If the parent passes the same value again, keep the current state.
+            // If the parent passes a different culture, remove the values of the previous culture. ApplyDefaults sets the new values.
+            // If a derived picker sets the culture, do not change the other values, because the picker can also set them.
+            if (_config != null && parameters.TryGetValue(nameof(Culture), out CultureInfo culture))
+            {
+                culture ??= _config.Culture;
+                if (!ReferenceEquals(culture, _receivedCulture))
+                {
+                    if (_cultureFormat) DateFormat = null;
+                    if (_cultureClock) TimePicker24Hour = null;
+                    if (_cultureFirstDay) FirstDayOfWeek = null;
+                }
+                _receivedCulture = culture;
+            }
+
+            // The popup can open and close without the parent. If the parent passes false again, keep the current state.
+            // If the parent always passes true, the popup must stay open.
             _keptVisible = null;
             if (parameters.TryGetValue(nameof(Visible), out bool visible))
             {
-                if (visible == _receivedVisible) _keptVisible = Visible;
+                if (!visible && _receivedVisible == false) _keptVisible = Visible;
                 _receivedVisible = visible;
             }
 
@@ -1211,6 +1225,22 @@ namespace BlazorDateRangePicker
 
         private static bool IsBrowserGone(Exception ex) => ex is JSDisconnectedException or OperationCanceledException;
 
+        /// <summary>
+        /// The renderer calls only this method, and not Dispose(). But a derived picker can have its own Dispose().
+        /// If the derived picker also implements IAsyncDisposable, the renderer calls the method of the derived picker, not this method.
+        /// </summary>
+        async ValueTask IAsyncDisposable.DisposeAsync()
+        {
+            try
+            {
+                (this as IDisposable)?.Dispose();
+            }
+            finally
+            {
+                await DisposeAsync();
+            }
+        }
+
         public async ValueTask DisposeAsync()
         {
             if (_disposed) return;
@@ -1224,9 +1254,6 @@ namespace BlazorDateRangePicker
             RunningTaskToken = null;
 
             _usedContainer?.Clear(this);
-
-            // If a component has DisposeAsync and Dispose, the renderer calls only DisposeAsync. A derived picker can have its own Dispose.
-            if (this is IDisposable derived) derived.Dispose();
 
             try
             {

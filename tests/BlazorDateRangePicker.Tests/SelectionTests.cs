@@ -87,6 +87,18 @@ public class SelectionTests : PickerTestBase
     }
 
     [Fact]
+    public async Task Cancel_in_a_single_picker_ignores_EndDate()
+    {
+        var cut = RenderMay(p => p.Add(x => x.SingleDatePicker, true).Add(x => x.AutoApply, false));
+        await Open(cut);
+        ClickDay(cut, 15);
+
+        cut.Find(".cancelBtn").Click();
+
+        Assert.Equal((D(2024, 5, 10), D(2024, 5, 10)), (cut.Instance.TStartDate, cut.Instance.TEndDate));
+    }
+
+    [Fact]
     public async Task AutoApply_applies_after_the_second_click()
     {
         var applied = 0;

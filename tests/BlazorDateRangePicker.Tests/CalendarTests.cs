@@ -302,6 +302,40 @@ public class CalendarTests : PickerTestBase
     }
 
     [Fact]
+    public async Task Old_calculation_does_not_change_the_cells_and_stops()
+    {
+        var old = new TaskCompletionSource<bool>();
+        var cut = RenderMay(p => p.Add(x => x.DaysEnabledFunctionAsync, _ => old.Task));
+        var calls = 0;
+        Func<DateTimeOffset, Task<bool>> enabled = _ => { calls++; return Task.FromResult(true); };
+        cut.Render(p => p.Add(x => x.DaysEnabledFunctionAsync, enabled));
+        calls = 0;
+
+        // The old calculation waits for the first cell. Its result is out of date.
+        await cut.InvokeAsync(() => old.SetResult(false));
+
+        // The old calculation of the left calendar stops. The right calendar can use the new function for its 42 days again.
+        Assert.InRange(calls, 0, 42);
+        Assert.All(cut.Instance.LeftCalendar.Calendar.SelectMany(row => row), item => Assert.False(item.Disabled));
+    }
+
+    [Fact]
+    public async Task New_dates_are_disabled_until_the_day_function_returns()
+    {
+        var answer = Task.FromResult(true);
+        var cut = RenderMay(p => p.Add(x => x.DaysEnabledFunctionAsync, _ => answer));
+        var slow = new TaskCompletionSource<bool>();
+        answer = slow.Task;
+
+        var changing = cut.InvokeAsync(() => cut.Instance.LeftCalendar.ChangeMonth(D(2024, 9, 1)));
+
+        Assert.All(cut.Instance.LeftCalendar.Calendar.SelectMany(row => row), item => Assert.True(item.Disabled));
+        slow.SetResult(true);
+        await changing;
+        Assert.All(cut.Instance.LeftCalendar.Calendar.SelectMany(row => row), item => Assert.False(item.Disabled));
+    }
+
+    [Fact]
     public void Year_dropdown_clamps_month_to_the_allowed_period()
     {
         var cut = RenderMay(p => p

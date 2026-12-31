@@ -103,6 +103,47 @@ public class ConfigurationTests : PickerTestBase
         Assert.True(picker.TimePicker24Hour);
     }
 
+    // Only the derived pickers below call this method.
+#pragma warning disable BL0005
+    private static void SetGerman(DateRangePicker picker)
+    {
+        picker.Culture = CultureInfo.GetCultureInfo("de-DE");
+        picker.DateFormat = "yyyy-MM-dd";
+        picker.FirstDayOfWeek = DayOfWeek.Saturday;
+        picker.TimePicker24Hour = false;
+    }
+#pragma warning restore BL0005
+
+    private class InitializedPicker : DateRangePicker
+    {
+        protected override void OnInitialized()
+        {
+            base.OnInitialized();
+            SetGerman(this);
+        }
+    }
+
+    private class UpdatedPicker : DateRangePicker
+    {
+        protected override void OnParametersSet() => SetGerman(this);
+    }
+
+    [Fact]
+    public void Culture_of_a_derived_picker_does_not_replace_its_own_values()
+    {
+        AssertOwnValues<InitializedPicker>();
+        AssertOwnValues<UpdatedPicker>();
+
+        void AssertOwnValues<T>() where T : DateRangePicker
+        {
+            var picker = Render<T>(p => p.Add(x => x.StartDate, D(2024, 5, 10)).Add(x => x.EndDate, D(2024, 5, 20))).Instance;
+
+            Assert.Equal("2024-05-10 - 2024-05-20", picker.FormattedRange);
+            Assert.Equal(DayOfWeek.Saturday, picker.FirstDayOfWeek);
+            Assert.False(picker.TimePicker24Hour);
+        }
+    }
+
     [Fact]
     public void Culture_from_config_is_kept()
     {

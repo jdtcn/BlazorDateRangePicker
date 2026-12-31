@@ -120,6 +120,25 @@ public class LifecycleTests : PickerTestBase
     }
 
     [Fact]
+    public async Task Second_opening_waits_for_the_first_one()
+    {
+        _js.Gate = new();
+        var cut = RenderMay();
+        var first = Open(cut);
+        cut.WaitForState(() => _js.Imports == 1);
+
+        var second = Open(cut);
+        var waits = !second.IsCompleted;
+
+        _js.Gate.SetResult();
+        await second;
+
+        Assert.True(waits);
+        Assert.True(IsOpen(cut));
+        await first;
+    }
+
+    [Fact]
     public async Task Click_opens_the_popup_when_the_input_is_already_focused()
     {
         var cut = RenderLogged();
@@ -236,6 +255,18 @@ public class LifecycleTests : PickerTestBase
         Assert.False(IsOpen(cut));
     }
 
+    // A parent can always pass true to keep the popup open.
+    [Fact]
+    public void Visible_parameter_opens_the_popup_again_after_apply()
+    {
+        var cut = RenderMay(p => p.Add(x => x.Visible, true));
+
+        Apply(cut);
+        cut.Render(p => p.Add(x => x.Visible, true));
+
+        Assert.True(IsOpen(cut));
+    }
+
     [Fact]
     public async Task Removed_picker_releases_the_script()
     {
@@ -295,6 +326,21 @@ public class LifecycleTests : PickerTestBase
         Assert.True(token.IsCancellationRequested);
     }
 
+    [Fact]
+    public async Task Removed_picker_does_not_load_a_month()
+    {
+        var loads = 0;
+        var picker = RenderMay(p => p.Add(x => x.OnMonthChanged, () => loads++)).Instance;
+        await DisposeComponentsAsync();
+        loads = 0;
+
+        // For example, a slow operation of the application completes after the user leaves the page.
+        picker.TStartDate = D(2024, 9, 1);
+        await picker.AdjustCalendars();
+
+        Assert.Equal(0, loads);
+    }
+
     private class DisposablePicker : DateRangePicker, IDisposable
     {
         public int Disposed { get; private set; }
@@ -309,6 +355,59 @@ public class LifecycleTests : PickerTestBase
         await DisposeComponentsAsync();
 
         Assert.Equal(1, picker.Disposed);
+    }
+
+    private class FullyDisposablePicker : DateRangePicker, IAsyncDisposable, IDisposable
+    {
+        public int Disposed { get; private set; }
+        public void Dispose() => Disposed++;
+
+        public new async ValueTask DisposeAsync()
+        {
+            await base.DisposeAsync();
+            Dispose();
+        }
+    }
+
+    [Fact]
+    public async Task DisposeAsync_of_a_derived_picker_controls_its_Dispose()
+    {
+        var cut = Render<FullyDisposablePicker>();
+        var picker = cut.Instance;
+        await cut.InvokeAsync(() => picker.Open());
+
+        await DisposeComponentsAsync();
+
+        Assert.Equal(1, picker.Disposed);
+        Assert.Equal(1, _js.Module.Count("removeListeners"));
+    }
+
+    private class FailingPicker : DateRangePicker, IDisposable
+    {
+        public void Dispose() => throw new InvalidOperationException("derived");
+    }
+
+    [Fact]
+    public async Task Listeners_are_removed_when_Dispose_of_a_derived_picker_fails()
+    {
+        var cut = Render<FailingPicker>();
+        await cut.InvokeAsync(() => cut.Instance.Open());
+
+        await DisposeComponentsAsync();
+
+        Assert.Equal(1, _js.Module.Count("removeListeners"));
+    }
+
+    [Fact]
+    public void Removed_picker_does_not_clear_the_content_of_another_picker()
+    {
+        var container = Render<PickerContainer>();
+        var first = RenderMay(p => p.Add(x => x.Container, container.Instance));
+        RenderMay(p => p.Add(x => x.Container, container.Instance).Add(x => x.ApplyLabel, "Second"));
+
+        first.Render(p => p.Add(x => x.Container, null));
+
+        Assert.Equal("Second", container.Find(".applyBtn").TextContent);
     }
 
     [Fact]

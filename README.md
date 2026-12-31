@@ -294,7 +294,7 @@ culture.DateTimeFormat.Calendar = new GregorianCalendar();
 |Close|Closes the popup.|
 |Toggle|Opens the popup if it is closed. Closes the popup if it is open.|
 |Reset|Clears the dates.|
-|virtual InvokeClickOutside|The script calls this method when the user clicks outside the picker. To change this behavior, override the method in a derived class.|
+|virtual InvokeClickOutside|The script calls this method when the user clicks outside the picker. To change this behavior, override the method in a derived class. Add the `[JSInvokable]` attribute to the override. If not, the script cannot call it.|
 
 ## Types
 
@@ -349,6 +349,14 @@ Changes of behavior. Make sure that they do not cause problems in your applicati
 9. The picker implements `IAsyncDisposable`. If a derived class has its own `DisposeAsync`, it must call `base.DisposeAsync()`.
 10. The picker does not use `DayTemplate` for the cells before 01/01/0001 and after 31/12/9999.
 11. If `TimePickerSeconds` is off, the time that the user selects has zero seconds. The only exception is 23:59 for the end date, which means the end of the day.
+12. The picker has new parameters: `MonthLabel`, `YearLabel`, `HourLabel`, `MinuteLabel`, `SecondLabel` and `AmPmLabel`. If a derived class has its own parameter with one of these names, Blazor throws an exception. Give the parameter of the derived class a different name.
+13. The `Name` parameter now sets the `name` attribute of the input. Thus, a form can send the text of the input. The `Name` property does not contain the name of the config. If you set `Name` in the object of a config, `Config` can find it.
+14. `OnEndTimeChanged` also occurs when a new start time moves the end time. If `SingleDatePicker` is on, the two times are always the same.
+15. The picker uses the time of `StartDate` and `EndDate` from the config. Before, it ignored this time.
+16. If there is no selected date and the current month is outside the limits, the picker shows the nearest month in the limits.
+17. If the parent renders and passes `Visible="false"` again, an open popup stays open.
+18. `OnClosed` occurs immediately after the popup is hidden. It does not wait for asynchronous day functions.
+19. The picker calls more functions of its script: `removeListeners` when the popup closes, and `addKeyboard` for an inline picker. If your tests use bUnit in strict mode, add these calls. The HTML also has new attributes, thus update your snapshots.
 ### 6.3.0
 
 1. Added support for net11. The net10 dependencies are now release versions.
