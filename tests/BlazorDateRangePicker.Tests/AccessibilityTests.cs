@@ -17,6 +17,34 @@ public class AccessibilityTests : PickerTestBase
         Assert.Equal("true", cut.Find(".left tbody").GetAttribute("aria-multiselectable"));
     }
 
+    [Theory]
+    [InlineData("ar-SA")]
+    [InlineData("fa-IR")]
+    [InlineData("th-TH")]
+    public void Labels_of_the_days_are_Gregorian_dates(string name)
+    {
+        var culture = System.Globalization.CultureInfo.GetCultureInfo(name);
+        Assert.IsNotType<System.Globalization.GregorianCalendar>(culture.DateTimeFormat.Calendar);
+
+        var cut = RenderMay(p => p.Add(x => x.Culture, culture).Add(x => x.DateFormat, "yyyy"));
+
+        var label = Day(cut, 10).GetAttribute("aria-label");
+        Assert.Contains("10", label);
+        Assert.Contains(culture.DateTimeFormat.GetMonthName(5), label);
+        Assert.EndsWith("2024", label);
+    }
+
+    [Fact]
+    public async Task Labels_do_not_fail_for_days_that_the_calendar_of_the_culture_does_not_support()
+    {
+        var cut = Render<DateRangePicker>(p => p.Add(x => x.Culture, System.Globalization.CultureInfo.GetCultureInfo("ar-SA")));
+
+        await cut.InvokeAsync(() => cut.Instance.LeftCalendar.ChangeMonth(D(1890, 5, 1)));
+        cut.Render();
+
+        Assert.EndsWith("1890", Day(cut, 10).GetAttribute("aria-label"));
+    }
+
     [Fact]
     public void Unavailable_days_are_marked()
     {

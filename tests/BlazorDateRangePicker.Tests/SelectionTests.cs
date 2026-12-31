@@ -246,6 +246,41 @@ public class SelectionTests : PickerTestBase
     }
 
     [Fact]
+    public async Task New_selection_does_not_change_the_range_that_is_being_applied()
+    {
+        var answer = new TaskCompletionSource<bool>();
+        var slow = false;
+        DateRange applied = null;
+        var cut = RenderMay(p => p
+            .Add(x => x.OnRangeSelect, v => applied = v)
+            .Add(x => x.DaysEnabledFunctionAsync, _ => slow ? answer.Task : Task.FromResult(true)));
+        await Open(cut);
+        slow = true;
+        var applying = cut.Find(".applyBtn").ClickAsync();
+        slow = false;
+
+        await Open(cut);
+        await cut.InvokeAsync(() => cut.Instance.ClickDate(D(2024, 6, 5)));
+        await cut.InvokeAsync(() => answer.SetResult(true));
+        await applying;
+
+        Assert.Equal((10, 20), (applied?.Start.Day, applied?.End.Day));
+        Assert.Equal((D(2024, 6, 5), null), (cut.Instance.TStartDate, cut.Instance.TEndDate));
+    }
+
+    [Fact]
+    public async Task OnClosed_handler_can_change_the_applied_dates()
+    {
+        IRenderedComponent<DateRangePicker> cut = null;
+        cut = RenderMay(p => p.Add(x => x.OnClosed, () => cut.Instance.TEndDate = D(2024, 5, 18)));
+        await Open(cut);
+
+        Apply(cut);
+
+        Assert.Equal(D(2024, 5, 18), cut.Instance.EndDate);
+    }
+
+    [Fact]
     public void Events_are_raised_in_order()
     {
         var log = new List<string>();

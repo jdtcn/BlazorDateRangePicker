@@ -511,12 +511,13 @@ namespace BlazorDateRangePicker
             }
         }
 
-        // The number of the latest text. The picker must not apply a result for an older text.
-        private int _inputVersion;
+        // The number of the latest action that changes the selection: a text, a click on a day, a new time, apply or cancel.
+        // If an action waits for a slow function, it must not use or replace the dates of a newer action.
+        private int _selectionVersion;
 
         public virtual async Task OnTextInput(ChangeEventArgs e)
         {
-            var version = ++_inputVersion;
+            var version = ++_selectionVersion;
             EditText = e.Value.ToString();
 
             var single = SingleDatePicker == true;
@@ -538,14 +539,21 @@ namespace BlazorDateRangePicker
             if (single) endDate = startDate;
             if (!ApplyLimits(ref startDate, ref endDate, hasTime)) return;
 
-            if (await IsTypedDayDisabled(startDate) || await IsTypedDayDisabled(endDate)) return;
-            if (version != _inputVersion) return;
-
             if (!hasTime)
             {
                 if (startDate.TimeOfDay == TimeSpan.Zero) startDate = SafeSetStartTime(startDate);
                 if (endDate.TimeOfDay == TimeSpan.Zero) endDate = SafeSetEndTime(endDate);
+
+                if (TimePicker == true)
+                {
+                    // The times from the time picker change the length of the span. Thus, examine the limits again.
+                    if (endDate.Date == startDate.Date && endDate.DateTime < startDate.DateTime) endDate = startDate;
+                    if (!ApplyLimits(ref startDate, ref endDate, hasTime: true)) return;
+                }
             }
+
+            if (await IsTypedDayDisabled(startDate) || await IsTypedDayDisabled(endDate)) return;
+            if (version != _selectionVersion) return;
 
             TStartDate = startDate;
             TEndDate = single ? startDate : endDate;
@@ -805,6 +813,7 @@ namespace BlazorDateRangePicker
         {
             var previousEnd = EndTime;
 
+            _selectionVersion++;
             StartTime = start;
             TStartDate = TStartDate.HasValue ? SafeSetStartTime(TStartDate.Value) : null;
             if (SingleDatePicker == true)
@@ -820,6 +829,7 @@ namespace BlazorDateRangePicker
 
         private async Task EndTimeChanged(TimeSpan end)
         {
+            _selectionVersion++;
             EndTime = end;
             TEndDate = TEndDate.HasValue ? SafeSetEndTime(TEndDate.Value) : null;
             if (SingleDatePicker == true)
@@ -846,6 +856,7 @@ namespace BlazorDateRangePicker
 
         public virtual async Task ClickDate(DateTimeOffset date)
         {
+            _selectionVersion++;
             HoverDate = null;
             if (SingleDatePicker == true || TEndDate.HasValue || TStartDate == null || date.Date < TStartDate.Value.Date)
             {
@@ -900,10 +911,14 @@ namespace BlazorDateRangePicker
 
         public async Task ClickApply(MouseEventArgs e)
         {
+            // The parent can render between the events and pass its old dates again. Thus, keep the dates.
+            var version = ++_selectionVersion;
+            var (start, end) = (TStartDate, TEndDate);
+
             await Close();
 
-            // The parent can render between the events and pass its old dates again.
-            var (start, end) = (TStartDate, TEndDate);
+            // An OnClosed handler can change the dates. But if the user opened the popup again and started a new selection, do not use it.
+            if (version == _selectionVersion) (start, end) = (TStartDate, TEndDate);
 
             StartDate = start;
             await StartDateChanged.InvokeAsync(start);
@@ -923,6 +938,7 @@ namespace BlazorDateRangePicker
 
         public async Task ClickCancel(MouseEventArgs e)
         {
+            _selectionVersion++;
             TStartDate = StartDate;
             TEndDate = SingleDatePicker == true ? StartDate : EndDate;
             HoverDate = null;

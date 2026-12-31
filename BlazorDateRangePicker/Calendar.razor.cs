@@ -93,6 +93,18 @@ namespace BlazorDateRangePicker
             return $"{Picker.Culture.DateTimeFormat.GetMonthName(month.Month)} {month.Year}";
         }
 
+        /// <summary>
+        /// The cells show Gregorian days. If the culture has a different default calendar, its long date is a different date.
+        /// Also, that calendar does not support all days.
+        /// </summary>
+        private string DayLabel(DateTimeOffset day)
+        {
+            var format = Picker.Culture.DateTimeFormat;
+            return format.Calendar is GregorianCalendar
+                ? day.ToString("D", Picker.Culture)
+                : $"{format.GetDayName(day.DayOfWeek)}, {day.Day} {format.GetMonthName(day.Month)} {day.Year}";
+        }
+
         private bool IsSelected(CalendarItem item) =>
             item.Day.Date == Picker.TStartDate?.Date
             || (item.Day.Date > Picker.TStartDate?.Date && item.Day.Date <= Picker.TEndDate?.Date);

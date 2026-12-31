@@ -107,7 +107,7 @@
                         aria-selected="@(IsSelected(dt) ? "true" : "false")"
                         aria-disabled="@(Picker.Loading || dt.Disabled ? "true" : null)"
                         aria-current="@(dt.Day.Date == DateTime.Today ? "date" : null)"
-                        aria-label="@(Picker.DayTemplate == null ? dt.Day.ToString("D", Picker.Culture) : null)"
+                        aria-label="@(Picker.DayTemplate == null ? DayLabel(dt.Day) : null)"
                         data-date="@dt.Day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)"
                         @onmouseover="@dt.Hover" 
                         @onclick="@dt.Click">

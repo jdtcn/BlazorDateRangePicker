@@ -194,6 +194,48 @@ public class InputTests : PickerTestBase
         Assert.Equal(10, cut.Instance.StartDate?.Day);
     }
 
+    [Theory]
+    [InlineData("range")]
+    [InlineData("day")]
+    [InlineData("cancel")]
+    public async Task Typed_dates_do_not_replace_a_newer_action(string action)
+    {
+        var answer = new TaskCompletionSource<bool>();
+        var slow = false;
+        var cut = RenderMay(p => p
+            .Add(x => x.AlwaysShowCalendars, true)
+            .Add(x => x.Ranges, new() { ["Week"] = new() { Start = D(2024, 5, 1), End = D(2024, 5, 7) } })
+            .Add(x => x.DaysEnabledFunctionAsync, _ => slow ? answer.Task : Task.FromResult(true)));
+        await Open(cut);
+        slow = true;
+        var typed = cut.Find("input").InputAsync("5/12/2024 - 5/14/2024");
+        slow = false;
+
+        if (action == "range") cut.Find(".ranges li").Click();
+        else if (action == "day") ClickDay(cut, 3);
+        else cut.Find(".cancelBtn").Click();
+        var expected = (cut.Instance.TStartDate, cut.Instance.TEndDate, cut.Instance.StartDate, cut.Instance.EndDate);
+        await cut.InvokeAsync(() => answer.SetResult(true));
+        await typed;
+
+        Assert.Equal(expected, (cut.Instance.TStartDate, cut.Instance.TEndDate, cut.Instance.StartDate, cut.Instance.EndDate));
+        Assert.NotEqual(12, cut.Instance.StartDate?.Day);
+    }
+
+    [Fact]
+    public void Typed_days_with_the_times_of_the_time_picker_are_not_shorter_than_MinSpan()
+    {
+        var cut = Render<DateRangePicker>(p => p
+            .Add(x => x.TimePicker, true)
+            .Add(x => x.InitialStartTime, TimeSpan.FromHours(18))
+            .Add(x => x.InitialEndTime, TimeSpan.FromHours(9))
+            .Add(x => x.MinSpan, TimeSpan.FromDays(1)));
+
+        cut.Find("input").Input("5/15/2024 - 5/16/2024");
+
+        Assert.Equal((D(2024, 5, 15, 18), D(2024, 5, 16, 18)), (cut.Instance.StartDate, cut.Instance.EndDate));
+    }
+
     [Fact]
     public async Task Slow_answer_about_an_older_text_is_ignored()
     {
