@@ -6,10 +6,19 @@
     <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
     <GenerateEmbeddedFilesManifest>true</GenerateEmbeddedFilesManifest>
     <IsPackable>true</IsPackable>
-    <LangVersion>preview</LangVersion>
+    <LangVersion>14.0</LangVersion>
     <RazorLangVersion>latest</RazorLangVersion>
 
-    <Version>6.3.0</Version>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- Not everything public has a comment, file headers look like one -->
+    <NoWarn>$(NoWarn);CS1591;CS1587</NoWarn>
+    <IsAotCompatible Condition="$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net8.0'))">true</IsAotCompatible>
+
+    <!-- dotnet pack fails when the public API breaks compared to this published version -->
+    <EnablePackageValidation>true</EnablePackageValidation>
+    <PackageValidationBaselineVersion>6.3.0</PackageValidationBaselineVersion>
+
+    <Version>6.4.0</Version>
     <Authors>Sergey Zaikin</Authors>
     <PackageId>BlazorDateRangePicker</PackageId>
     <Title>Blazor Date Range Picker</Title>
@@ -18,9 +27,13 @@
     <RepositoryUrl>https://github.com/jdtcn/BlazorDateRangePicker</RepositoryUrl>
     <PackageTags>blazor;daterangepicker;datepicker</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
   </PropertyGroup>
 
   <ItemGroup>
+    <None Include="..\README.md" Pack="true" PackagePath="\" />
     <SupportedPlatform Include="browser" />
   </ItemGroup>
 
@@ -28,7 +41,7 @@
     <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="6.0.29" />
   </ItemGroup>
   <ItemGroup Condition="$(TargetFramework.StartsWith('net7'))">
-    <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="7.0.0" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="7.0.14" />
   </ItemGroup>
   <ItemGroup Condition="$(TargetFramework.StartsWith('net8'))">
     <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="8.0.0" />
@@ -38,6 +51,8 @@
   </ItemGroup>
   <ItemGroup Condition="$(TargetFramework.StartsWith('net10.0'))">
     <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="10.0.0" />
+    <!-- 10.0.0 has a vulnerability, GHSA-rqwp-67g9-2w53. Remove when Components.Web is raised to 10.0.16 or later -->
+    <PackageReference Include="Microsoft.Extensions.Validation" Version="10.0.16" />
   </ItemGroup>
   <ItemGroup Condition="$(TargetFramework.StartsWith('net11.0'))">
     <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="11.0.0" />

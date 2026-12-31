@@ -80,11 +80,19 @@ namespace BlazorDateRangePicker
             if (!addParameterAttribute && propertyName == "Culture") continue;
 
             propertiesBuilder.AppendLine();
-            // Add XML documentation if available
-            var xmlDocumentation = member.GetDocumentationCommentXml();
-            if (!string.IsNullOrEmpty(xmlDocumentation))
+            // Add XML documentation if available, without the enclosing <member> element
+            var xmlDocumentation = member.GetDocumentationCommentXml() ?? string.Empty;
+            var start = xmlDocumentation.IndexOf('>') + 1;
+            var end = xmlDocumentation.LastIndexOf("</member>", System.StringComparison.Ordinal);
+            if (end > start)
             {
-                propertiesBuilder.AppendLine($"        /// {xmlDocumentation?.Replace("\n", "\n        /// ")}");
+                var className = addParameterAttribute ? "DateRangePicker" : "DateRangePickerConfig";
+                foreach (var line in xmlDocumentation.Substring(start, end - start).Trim().Split('\n'))
+                {
+                    // The interface is internal, references have to point to the public class
+                    var text = line.Trim().Replace("BlazorDateRangePicker.IConfigurableOptions.", $"BlazorDateRangePicker.{className}.");
+                    propertiesBuilder.AppendLine($"        /// {text}");
+                }
             }
 
             // Generate property
