@@ -15,13 +15,13 @@
 </div>
 
 <p>
-    You can add any css classes to dates with
-    <code class="language-plaintext highlighter-rouge">CustomDateFunction</code>
-    function, it uses same approach as <a href="disable">disable function</a>.
+    To add CSS classes to dates, use
+    <code class="language-plaintext highlighter-rouge">CustomDateFunction</code>.
+    It operates in the same way as the function that <a href="disable">disables dates</a>.
 </p>
 
 <p>
-    Define custom css classes somewhere in your stylesheets.
+    Add the CSS classes to a stylesheet of your application.
 </p>
 
 <Example Text="@ExampleText">
@@ -46,10 +46,10 @@
         var leftMonth = Picker.LeftCalendar.Month;
         var rightMonth = Picker.RightCalendar.Month;
 
-        // Simulate hard work (db request, etc)
+        // Simulate a slow operation, for example a database request.
         await Task.Delay(500, ct);
 
-        // For example, highlight the dates that matching with selected month numbers
+        // As an example, use the day that has the same number as the month.
         HighlightDays = new List<DateTimeOffset> {
             new DateTime(leftMonth.Year, leftMonth.Month, leftMonth.Month),
             new DateTime(rightMonth.Year, rightMonth.Month, rightMonth.Month)
@@ -70,16 +70,16 @@
         "    List<DateTimeOffset> HighlightDays { get; set; } = new List<DateTimeOffset>();\n\n" +
         "    private object CustomDateFunction(DateTimeOffset day)\n" +
         "    {\n" +
-        "        if (HighlightDays.Any(d => d.Day == day.Day - 1)) return \"dthighlight\";\n" +
+        "        if (HighlightDays.Any(d => d.Day == day.Day)) return \"dthighlight\";\n" +
         "        return string.Empty;\n" +
         "    }\n\n" +
         "    private async Task OnMonthChangedAsync(CancellationToken ct)\n" +
         "    {\n" +
         "        var leftMonth = Picker.LeftCalendar.Month;\n" +
         "        var rightMonth = Picker.RightCalendar.Month;\n\n" +
-        "        // Simulate hard work (db request, etc)\n" +
+        "        // Simulate a slow operation, for example a database request.\n" +
         "        await Task.Delay(500, ct);\n\n" +
-        "        // For example, highlight the dates that matching with selected month numbers\n" +
+        "        // As an example, use the day that has the same number as the month.\n" +
         "        HighlightDays = new List<DateTimeOffset> {\n" +
         "            new DateTime(leftMonth.Year, leftMonth.Month, leftMonth.Month),\n" +
         "            new DateTime(rightMonth.Year, rightMonth.Month, rightMonth.Month)\n" +

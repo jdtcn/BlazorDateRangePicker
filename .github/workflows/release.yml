@@ -1,6 +1,6 @@
 name: Release
 
-# Started manually: Actions -> Release -> Run workflow
+# To start this workflow manually: Actions -> Release -> Run workflow
 on:
   workflow_dispatch:
     inputs:
@@ -9,7 +9,7 @@ on:
         required: true
         type: string
       dry-run:
-        description: Only test and build the package, publish nothing
+        description: Test and build the package, but do not publish it
         type: boolean
         default: false
 
@@ -36,7 +36,7 @@ jobs:
             echo "::error::'$VERSION' is not a valid version"; exit 1
           fi
           if [[ "$DRY_RUN" != "true" && "$GITHUB_REF" != "refs/heads/master" ]]; then
-            echo "::error::Releases are published from master only"; exit 1
+            echo "::error::You can publish a release only from master"; exit 1
           fi
           if git rev-parse -q --verify "refs/tags/v$VERSION" > /dev/null; then
             echo "::error::Tag v$VERSION already exists"; exit 1
@@ -58,10 +58,20 @@ jobs:
         with:
           dotnet-version: 11.0.x
       - run: dotnet pack BlazorDateRangePicker -c Release -p:Version="$VERSION" -p:ContinuousIntegrationBuild=true -o artifacts
+      - name: Check the package contents
+        run: |
+          files=$(unzip -Z1 artifacts/*.nupkg)
+          for file in README.md lib/net{6,7,8,9,10,11}.0/BlazorDateRangePicker.{dll,xml} \
+                      staticwebassets/clickAndPositionHandler.js \
+                      'staticwebassets/BlazorDateRangePicker.*bundle.scp.css'; do
+            grep -qx "$file" <<< "$files" || { echo "::error::The package does not contain $file"; exit 1; }
+          done
       - uses: actions/upload-artifact@v7
         with:
           name: package
-          path: artifacts/*.nupkg
+          path: |
+            artifacts/*.nupkg
+            artifacts/*.snupkg
           if-no-files-found: error
 
   publish:
@@ -71,8 +81,8 @@ jobs:
     runs-on: ubuntu-latest
     environment: nuget
     permissions:
-      contents: write # tag and GitHub release
-      id-token: write # NuGet trusted publishing
+      contents: write # for the tag and the GitHub release
+      id-token: write # for NuGet trusted publishing
     env:
       VERSION: ${{ inputs.version }}
     steps:
@@ -85,13 +95,16 @@ jobs:
           dotnet-version: 11.0.x
       - name: Get a short-lived NuGet key
         id: login
-        uses: NuGet/login@v1
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
         with:
           user: ${{ vars.NUGET_USER }}
       - name: Push
         env:
           NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
-        run: dotnet nuget push "artifacts/*.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
+        # Push the symbols separately. If the package is a duplicate, the first command does not push them.
+        run: |
+          dotnet nuget push "artifacts/*.nupkg" --no-symbols --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
+          dotnet nuget push "artifacts/*.snupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
       - name: Create the tag and the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -104,9 +117,9 @@ jobs:
   demo:
     name: Demo
     needs: publish
-    # The demo shows the latest stable version
+    # The demo always shows the latest stable version.
     if: ${{ !inputs.dry-run && !contains(inputs.version, '-') }}
     permissions:
       contents: read
-      id-token: write # Azure login
+      id-token: write # for the Azure login
     uses: ./.github/workflows/deploy-demo.yml

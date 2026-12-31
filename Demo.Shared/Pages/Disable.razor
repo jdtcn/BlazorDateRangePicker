@@ -9,17 +9,18 @@
 </div>
 
 <p>
-    There is a function 
+    The picker calls
     <code class="language-plaintext highlighter-rouge">DaysEnabledFunction</code>
-    (and <code class="language-plaintext highlighter-rouge">DaysEnabledFunctionAsync</code>) 
-    that is passed each date in the two calendars before they are displayed, 
-    and it may return true or false to indicate whether that date should be available for selection or not.
+    (or <code class="language-plaintext highlighter-rouge">DaysEnabledFunctionAsync</code>)
+    for each date before it shows the calendars.
+    The function returns true if the user can select the date.
 </p>
 
 <p>
-    <code class="language-plaintext highlighter-rouge">OnMonthChanged</code>
-    event is used to prepare data for 
-    <code class="language-plaintext highlighter-rouge">DaysEnabledFunction</code>
+    Use the
+    <code class="language-plaintext highlighter-rouge">OnMonthChangedAsync</code>
+    event to prepare the data for
+    <code class="language-plaintext highlighter-rouge">DaysEnabledFunction</code>.
 </p>
 
 <Example Text="@ExampleText">
@@ -43,10 +44,10 @@
         var leftMonth = Picker.LeftCalendar.Month;
         var rightMonth = Picker.RightCalendar.Month;
 
-        // Simulate hard work (db request, etc)
+        // Simulate a slow operation, for example a database request.
         await Task.Delay(500, ct);
 
-        // For example, disable the dates that matching with selected month numbers
+        // As an example, disable the day that has the same number as the month.
         DisabledDays = new List<DateTimeOffset> {
             new DateTime(leftMonth.Year, leftMonth.Month, leftMonth.Month),
             new DateTime(rightMonth.Year, rightMonth.Month, rightMonth.Month)
@@ -68,9 +69,9 @@
         "    {\n" +
         "        var leftMonth = Picker.LeftCalendar.Month;\n" +
         "        var rightMonth = Picker.RightCalendar.Month;\n\n" +
-        "        // Simulate hard work (db request, etc)\n" +
+        "        // Simulate a slow operation, for example a database request.\n" +
         "        await Task.Delay(500, ct);\n\n" +
-        "        // For example, disable the dates that matching with selected month numbers\n" +
+        "        // As an example, disable the day that has the same number as the month.\n" +
         "        DisabledDays = new List<DateTimeOffset> {\n" +
         "            new DateTime(leftMonth.Year, leftMonth.Month, leftMonth.Month),\n" +
         "            new DateTime(rightMonth.Year, rightMonth.Month, rightMonth.Month)\n" +

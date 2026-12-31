@@ -35,10 +35,15 @@ namespace BlazorDateRangePicker
         {
             if (Picker.TimeEnabledFunction != null)
             {
-                var timeEnabled = await Picker.TimeEnabledFunction(Day);
-                CustomHoursRange = timeEnabled.Hours;
-                MinutesRange = timeEnabled.Minutes;
-                SecondsRange = timeEnabled.Seconds;
+                var day = Day;
+                var timeEnabled = await Picker.TimeEnabledFunction(day);
+                // Ignore the result if the day changed.
+                // Do not ignore it only because the parent rendered again. If not, a slow function never has an effect.
+                if (day != Day) return;
+
+                CustomHoursRange = timeEnabled?.Hours;
+                MinutesRange = timeEnabled?.Minutes ?? Enumerable.Range(0, 60);
+                SecondsRange = timeEnabled?.Seconds ?? Enumerable.Range(0, 60);
             }
             else
             {
@@ -84,6 +89,15 @@ namespace BlazorDateRangePicker
             }
         }
 
+        /// <summary>
+        /// Some minutes do not match the increment, for example 23:59 at the end of the day.
+        /// A select box cannot show a value that is not in its options. Thus, the current minute is always an option.
+        /// This rule does not apply to the result of a user function, because the function can disable this minute.
+        /// </summary>
+        private bool IsMinuteShown(int minute) =>
+            minute % Math.Max(1, Picker.TimePickerIncrement ?? 1) == 0
+            || (minute == Minute && Picker.TimeEnabledFunction == null);
+
         private int Minute { get => Time.Minutes; set => Set(m: value); }
         private int Second { get => Time.Seconds; set => Set(s: value); }
 
@@ -91,9 +105,17 @@ namespace BlazorDateRangePicker
         {
             Time = TimeSpan.FromHours(h ?? Time.Hours)
                  + TimeSpan.FromMinutes(m ?? Minute)
-                 + TimeSpan.FromSeconds(s ?? Second);
+                 // If the seconds are hidden, the result must not include them.
+                 + TimeSpan.FromSeconds(Picker.TimePickerSeconds == true ? s ?? Second : 0);
 
-            TimeChanged.InvokeAsync(Time);
+            // The last minute of the end date means the end of the day. Without this, the user cannot select the end of the day again.
+            if (Side == SideType.Right && Picker.SingleDatePicker != true && Picker.TimePickerSeconds != true
+                && Time == new TimeSpan(23, 59, 0))
+            {
+                Time = DateRangePicker.EndOfDay;
+            }
+
+            Picker.Observe(TimeChanged.InvokeAsync(Time));
         }
     }
 

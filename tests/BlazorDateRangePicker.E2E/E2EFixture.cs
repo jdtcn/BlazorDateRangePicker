@@ -8,9 +8,9 @@ using Microsoft.AspNetCore.Mvc.Testing;
 namespace BlazorDateRangePicker.E2E;
 
 /// <summary>
-/// Starts the browser and the applications under test once per test run.
-/// The browser is chosen with the BROWSER variable: chromium (default), firefox or webkit.
-/// Set DEMO_URL to run <see cref="WebAssemblyDemoTests"/> against a deployed demo instead of a local one.
+/// Starts the browser and the applications one time for each test run.
+/// The BROWSER variable selects the browser: chromium (default), firefox or webkit.
+/// To run <see cref="WebAssemblyDemoTests"/> on a deployed demo, set the DEMO_URL variable.
 /// </summary>
 public sealed partial class E2EFixture : IAsyncLifetime
 {
@@ -43,7 +43,7 @@ public sealed partial class E2EFixture : IAsyncLifetime
             ? deployed.TrimEnd('/') + "/"
             : await StartClientDemo();
 
-        // CI agents can be slow, a passing assertion does not wait
+        // CI agents can be slow. A long timeout does not make the tests slower, because an assertion stops when it passes.
         SetDefaultExpectTimeout(15_000);
         _playwright = await Playwright.CreateAsync();
         var browser = Environment.GetEnvironmentVariable("BROWSER") is { Length: > 0 } name ? name : BrowserType.Chromium;
@@ -67,7 +67,7 @@ public sealed partial class E2EFixture : IAsyncLifetime
         return factory.ClientOptions.BaseAddress.ToString();
     }
 
-    // A standalone WebAssembly application has no server to host in process, so its dev server is used
+    // A standalone WebAssembly application has no server that can run in this process. Thus, start its development server.
     private async Task<string> StartClientDemo()
     {
         var root = new DirectoryInfo(AppContext.BaseDirectory);

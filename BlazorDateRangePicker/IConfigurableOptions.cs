@@ -15,221 +15,281 @@ namespace BlazorDateRangePicker
     internal interface IConfigurableOptions
     {
         /// <summary>
-        /// Unique name of the configuration
+        /// In a config: the unique name of the config. See the Config parameter of the picker.
+        /// In a picker: the name attribute of the input.
         /// </summary>
         public string Name { get; set; }
 
         /// <summary>
-        /// All unmatched parameters will be passed to parent element
+        /// The attributes of the input. The picker collects all unknown attributes of the tag here.
         /// </summary>
         public Dictionary<string, object> Attributes { get; set; }
 
         /// <summary>
-        /// Set predefined date ranges the user can select from. Each RangeItem.Name is the label for the range, and its Start and End value representing the bounds of the range.
+        /// The predefined date ranges that the user can select. The key is the label of the range.
         /// </summary>
         public Dictionary<string, DateRange> Ranges { get; set; }
 
         /// <summary>
-        /// Hide the apply and cancel buttons, and automatically apply a new date range as soon as two dates are clicked.
+        /// Hides the apply and cancel buttons. The picker applies the new range immediately after the user clicks two dates.
         /// </summary>
         public bool? AutoApply { get; set; }
 
         /// <summary>
-        /// Show only a single calendar to choose one date, instead of a range picker with two calendars. The start and end dates provided to your callback will be the same single date chosen. 
+        /// Shows one calendar to select one date, not a range. The start date and the end date are then the same date.
         /// </summary>
         public bool? SingleDatePicker { get; set; }
 
         /// <summary>
-        /// Show only one calendar in the picker instead of two calendars.
+        /// Shows one calendar in the picker, not two.
         /// </summary>
         public bool? ShowOnlyOneCalendar { get; set; }
 
         /// <summary>
-        /// Normally, if you use the ranges option to specify pre-defined date ranges, calendars for choosing a custom date range are not shown until the user clicks "Custom Range". When this option is set to true, the calendars for choosing a custom date range are always shown instead. 
+        /// Always shows the calendars together with the predefined ranges.
+        /// If this option is off, the picker shows the calendars only after the user clicks "Custom Range".
         /// </summary>
         public bool? AlwaysShowCalendars { get; set; }
 
         /// <summary>
-        /// CSS class names that will be added to both the apply and cancel buttons.
+        /// The CSS classes of the apply button and the cancel button.
         /// </summary>
         public string ButtonClasses { get; set; }
 
         /// <summary>
-        /// CSS class names that will be added only to the apply button. 
+        /// The CSS classes of the apply button only.
         /// </summary>
         public string ApplyButtonClasses { get; set; }
 
         /// <summary>
-        /// CSS class names that will be added only to the cancel button. 
+        /// The CSS classes of the cancel button only.
         /// </summary>
         public string CancelButtonClasses { get; set; }
 
+        /// <summary>
+        /// The text of the apply button.
+        /// </summary>
         public string ApplyLabel { get; set; }
 
+        /// <summary>
+        /// The text of the cancel button.
+        /// </summary>
         public string CancelLabel { get; set; }
 
+        /// <summary>
+        /// The label of the last item in the list of predefined ranges.
+        /// </summary>
         public string CustomRangeLabel { get; set; }
 
         /// <summary>
-        /// The beginning date of the initially selected date range.
+        /// The name of the month select box for screen readers. The default is "Month".
+        /// </summary>
+        public string MonthLabel { get; set; }
+
+        /// <summary>
+        /// The name of the year select box for screen readers. The default is "Year".
+        /// </summary>
+        public string YearLabel { get; set; }
+
+        /// <summary>
+        /// The name of the hour select box for screen readers. The default is "Hour".
+        /// </summary>
+        public string HourLabel { get; set; }
+
+        /// <summary>
+        /// The name of the minute select box for screen readers. The default is "Minute".
+        /// </summary>
+        public string MinuteLabel { get; set; }
+
+        /// <summary>
+        /// The name of the second select box for screen readers. The default is "Second".
+        /// </summary>
+        public string SecondLabel { get; set; }
+
+        /// <summary>
+        /// The name of the AM/PM select box for screen readers. The default is "AM/PM".
+        /// </summary>
+        public string AmPmLabel { get; set; }
+
+        /// <summary>
+        /// The start date of the initial range.
         /// </summary>
         public DateTimeOffset? StartDate { get; set; }
 
         /// <summary>
-        /// The end date of the initially selected date range
+        /// The end date of the initial range.
         /// </summary>
         public DateTimeOffset? EndDate { get; set; }
 
         /// <summary>
-        /// Specify the format string to display dates, default is Culture.DateTimeFormat.ShortDatePattern
+        /// The format of the dates. The default is Culture.DateTimeFormat.ShortDatePattern.
         /// </summary>
         public string DateFormat { get; set; }
 
         /// <summary>
-        /// Show localized week numbers at the start of each week on the calendars.
+        /// Shows the week numbers of the culture at the start of each week.
         /// </summary>
         public bool? ShowWeekNumbers { get; set; }
 
         /// <summary>
-        /// Show ISO week numbers at the start of each week on the calendars.
+        /// Shows the ISO week numbers at the start of each week.
         /// </summary>
         public bool? ShowISOWeekNumbers { get; set; }
 
         /// <summary>
-        /// When enabled, the two calendars displayed will always be for two sequential months (i.e. January and February), and both will be advanced when clicking the left or right arrows above the calendars. When disabled, the two calendars can be individually advanced and display any month/year.
+        /// The two calendars always show two consecutive months, for example January and February. The arrows move the two calendars together.
+        /// If this option is off, each calendar can show any month.
         /// </summary>
         public bool? LinkedCalendars { get; set; }
 
         /// <summary>
-        /// Show year and month select boxes above calendars to jump to a specific month and year.
+        /// Shows the year and month select boxes above the calendars.
         /// </summary>
         public bool? ShowDropdowns { get; set; }
 
         /// <summary>
-        /// Displays "Custom Range" at the end of the list of predefined ranges, when the ranges option is used. This option will be highlighted whenever the current date range selection does not match one of the predefined ranges. Clicking it will display the calendars to select a new range.
+        /// Shows "Custom Range" at the end of the list of predefined ranges.
+        /// This item is active when the selected dates do not match a predefined range. A click on it shows the calendars.
         /// </summary>
         public bool? ShowCustomRangeLabel { get; set; }
 
         /// <summary>
-        /// Inline mode
+        /// Shows the picker as a part of the page, without an input and a popup.
         /// </summary>
         public bool? Inline { get; set; }
 
         /// <summary>
-        /// Whether the picker should close on outside click
+        /// Closes the picker when the user clicks outside it.
         /// </summary>
         public bool? CloseOnOutsideClick { get; set; }
 
         /// <summary>
-        /// Whether the picker should pick months based on selected range
+        /// Shows the months of the selected range when the picker opens.
         /// </summary>
         public bool? AutoAdjustCalendars { get; set; }
 
-        /// <summary> Specify the culture to display dates and text in. Default is CultureInfo.CurrentCulture.</summary>
+        /// <summary>
+        /// The culture of the dates and the text. The default is CultureInfo.CurrentCulture.
+        /// </summary>
         public CultureInfo Culture { get; set; }
 
-        /// <summary>The text to display on the Week number heading</summary>
+        /// <summary>
+        /// The heading of the column with the week numbers.
+        /// </summary>
         public string WeekAbbreviation { get; set; }
 
-        /// <summary>The day of the week to start from</summary>
+        /// <summary>
+        /// The first day of the week.
+        /// </summary>
         public DayOfWeek? FirstDayOfWeek { get; set; }
 
-        /// <summary>The earliest date that can be selected, inclusive. A value of null indicates that there is no minimum date.</summary>
+        /// <summary>
+        /// The first date that the user can select. If the value is null, there is no minimum date.
+        /// </summary>
         public DateTimeOffset? MinDate { get; set; }
 
-        /// <summary>The latest date that can be selected, inclusive. A value of null indicates that there is no maximum date.</summary>
+        /// <summary>
+        /// The last date that the user can select. If the value is null, there is no maximum date.
+        /// </summary>
         public DateTimeOffset? MaxDate { get; set; }
 
         /// <summary>
-        /// The maximum TimeSpan between the selected start and end dates. A value of null indicates that there is no limit.
+        /// The maximum time between the start date and the end date. If the value is null, there is no limit.
         /// </summary>
         public TimeSpan? MaxSpan { get; set; }
 
         /// <summary>
-        /// The minimum TimeSpan between the selected start and end dates. A value of null indicates that there is no limit.
+        /// The minimum time between the start date and the end date. If the value is null, there is no limit.
         /// </summary>
         public TimeSpan? MinSpan { get; set; }
 
         /// <summary>
-        /// Whether the picker appears aligned to the left, to the right, or centered under the HTML element it's attached to.
+        /// The horizontal position of the popup: aligned with the left side, the right side or the center of the input.
         /// </summary>
         public SideType? Opens { get; set; }
 
         /// <summary>
-        /// Whether the picker appears below (default) or above the HTML element it's attached to.
+        /// The vertical position of the popup: below the input (default) or above it.
         /// </summary>
         public DropsType? Drops { get; set; }
 
         /// <summary>
-        /// A function that is passed each date in the two calendars before they are displayed, and may return true or false to indicate whether that date should be available for selection or not. 
+        /// The picker calls this function for each date before it shows the calendars.
+        /// The function returns true if the user can select the date.
         /// </summary>
         public Func<DateTimeOffset, bool> DaysEnabledFunction { get; set; }
 
         /// <summary>
-        /// A function that is passed each date in the two calendars before they are displayed, and may return true or false to indicate whether that date should be available for selection or not. 
+        /// The picker calls this asynchronous function for each date before it shows the calendars.
+        /// The function returns true if the user can select the date.
         /// </summary>
         public Func<DateTimeOffset, Task<bool>> DaysEnabledFunctionAsync { get; set; }
 
         /// <summary>
-        /// String of CSS class name to apply to calendar cell when <seealso cref="CustomDateFunction"/> returns true
+        /// The CSS class of a calendar cell for which <seealso cref="CustomDateFunction"/> returns true.
         /// </summary>
         public string CustomDateClass { get; set; }
 
         /// <summary>
-        /// A function to which each date from the calendars is passed before they are displayed, 
-        /// may return a bool value indicates whether <seealso cref="CustomDateClass"/> will be added to the cell, 
-        /// or a string with CSS class name to add to that date's calendar cell.
+        /// The picker calls this function for each date before it shows the calendars.
+        /// If the function returns true, the cell gets the class from <seealso cref="CustomDateClass"/>.
+        /// If the function returns a string, the cell gets this string as a CSS class.
+        /// The function can also return a task with one of these values.
         /// </summary>
         public Func<DateTimeOffset, object> CustomDateFunction { get; set; }
 
         /// <summary>
-        /// Whether the picker should set dates to null when the user cleans the input
+        /// Sets the dates to null when the user clears the input.
         /// </summary>
         public bool? ResetOnClear { get; set; }
 
         /// <summary>
-        /// Adds select boxes to choose times in addition to dates.
+        /// Adds select boxes to select the time.
         /// </summary>
         public bool? TimePicker { get; set; }
 
         /// <summary>
-        /// Use 24-hour instead of 12-hour times, removing the AM/PM selection.
+        /// Uses the 24-hour clock and removes the AM/PM select box.
         /// </summary>
         public bool? TimePicker24Hour { get; set; }
 
         /// <summary>
-        /// Increment of the minutes selection list for times (i.e. 30 to allow only selection of times ending in 0 or 30).
+        /// The increment of the minutes in the select box. For example, with 30 the user can select only 0 or 30 minutes.
         /// </summary>
         public int? TimePickerIncrement { get; set; }
 
         /// <summary>
-        /// Show seconds in the timePicker.
+        /// Shows the seconds in the time picker.
         /// </summary>
         public bool? TimePickerSeconds { get; set; }
 
         /// <summary>
-        /// Initial time value to show in the picker before any date selected
+        /// The start time that the picker shows before the user selects a date.
         /// </summary>
         public TimeSpan? InitialStartTime { get; set; }
 
         /// <summary>
-        /// Initial time value to show in the picker before any date selected
+        /// The end time that the picker shows before the user selects a date.
         /// </summary>
         public TimeSpan? InitialEndTime { get; set; }
 
         /// <summary>
-        /// Prerender component html before picker opening.
+        /// Renders the HTML of the popup before the picker opens.
         /// </summary>
         public bool? Prerender { get; set; }
 
-        /// <summary>List of day names to be displayed instead of those defined in the Culture</summary>
+        /// <summary>
+        /// The names of the seven days. They replace the names from the culture.
+        /// </summary>
         public List<string> CustomDayNames { get; set; }
 
-        /// <summary>Custom date parsing function</summary>
+        /// <summary>
+        /// A function that parses the text from the input.
+        /// </summary>
         public DateParsingDelegate CustomParseFunction { get; set; }
 
         /// <summary>
-        /// Returns time available for selection. 
+        /// A function that returns the hours, minutes and seconds that the user can select.
         /// </summary>
         public Func<DateTimeOffset?, Task<TimeSettings>> TimeEnabledFunction { get; set; }
     }

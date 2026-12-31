@@ -1,7 +1,7 @@
 @page "/{Name}"
 @rendermode @(new InteractiveServerRenderMode(prerender: false))
 
-@* One page per scenario. Dates are fixed so that the tests do not depend on the current day. *@
+@* Each scenario has its own page. The dates are constants. Thus, the tests do not depend on the current day. *@
 
 <h1 id="outside">@Name</h1>
 <p>Start: <span id="start">@Format(Start)</span></p>
@@ -16,6 +16,7 @@
                              OnOpened="@(() => Events.Add("opened"))" OnClosed="@(() => Events.Add("closed"))"
                              OnCancel="@(button => Events.Add(button ? "cancel" : "outside"))"
                              OnReset="@(() => Events.Add("reset"))" OnRangeSelect="@(_ => Events.Add("range"))" />
+            <input id="after" />
             break;
         case "auto-apply":
             <DateRangePicker Id="picker" @bind-StartDate="Start" @bind-EndDate="End" AutoApply="true" />
@@ -28,7 +29,7 @@
                              Opens="Enum.Parse<SideType>(Opens)" Drops="Enum.Parse<DropsType>(Drops)" />
             break;
         case "ranges":
-            <DateRangePicker Id="picker" @bind-StartDate="Start" @bind-EndDate="End" Ranges="Ranges" />
+            <DateRangePicker Id="picker" @bind-StartDate="Start" @bind-EndDate="End" Ranges="Ranges" Drops="@(Enum.Parse<DropsType>(Drops ?? "Down"))" />
             break;
         case "limits":
             <DateRangePicker Id="picker" @bind-StartDate="Start" @bind-EndDate="End"
@@ -66,11 +67,109 @@
             </div>
             break;
         case "removable":
-            <button id="remove" @onclick="@(() => Removed = true)">Remove</button>
-            @if (!Removed)
+            <button id="remove" @onclick="@(() => Changed = true)">Remove</button>
+            @if (!Changed)
             {
                 <DateRangePicker Id="picker" @bind-StartDate="Start" @bind-EndDate="End" />
             }
+            break;
+        case "removable-container":
+            <button id="remove" @onclick="@(() => Changed = true)">Remove</button>
+            @if (!Changed)
+            {
+                <DateRangePicker Id="picker" Container="Container" />
+            }
+            break;
+        case "changed-id":
+            <button id="change" @onclick="@(() => Changed = true)">Change</button>
+            <span id="hover" @onmouseover="@(() => Changed = true)">Hover</span>
+            <DateRangePicker Id="@(Changed ? "picker2" : "picker")" />
+            break;
+        case "own-escape":
+            <DateRangePicker @ref="Picker" Id="picker" @bind-StartDate="Start" @bind-EndDate="End" CloseOnOutsideClick="false"
+                             @onkeydown="@(async (KeyboardEventArgs e) => { Events.Add(e.Key); if (e.Key == "Escape") await Picker.Close(); })" />
+            break;
+        case "dialog":
+            <dialog id="dialog"><DateRangePicker Id="picker" @bind-StartDate="Start" @bind-EndDate="End" CloseOnOutsideClick="!KeepOpen" /></dialog>
+            break;
+        case "modal":
+            <div id="modal" tabindex="-1">
+                <DateRangePicker Id="picker" @bind-StartDate="Start" @bind-EndDate="End" AutoApply="true" />
+            </div>
+            break;
+        case "label":
+            <label>Dates
+                <DateRangePicker Id="picker" @bind-StartDate="Start" @bind-EndDate="End" AutoApply="true" DayTemplate="Bold ? BoldDay : null"
+                                 OnOpened="@(() => Events.Add("opened"))" OnClosed="@(() => Events.Add("closed"))" />
+            </label>
+            break;
+        case "form":
+            <form @onsubmit="@(() => Events.Add("submit"))" @formname="form">
+                <DateRangePicker Id="picker" @bind-StartDate="Start" @bind-EndDate="End" AutoApply="true" />
+            </form>
+            break;
+        case "toggle":
+            <DateRangePicker @bind-StartDate="Start" @bind-EndDate="End" AutoApply="true"
+                             OnOpened="@(() => Events.Add("opened"))" OnClosed="@(() => Events.Add("closed"))">
+                <PickerTemplate><button id="@context.Id" class="toggle" @onclick="context.Toggle">@context.FormattedRange</button></PickerTemplate>
+            </DateRangePicker>
+            break;
+        case "input-group":
+            <DateRangePicker Id="group" @bind-StartDate="Start" @bind-EndDate="End">
+                <PickerTemplate>
+                    <div id="@context.Id">
+                        <input id="picker" value="@context.FormattedRange" @onfocusin="context.Open" readonly />
+                        <button id="icon" @onclick="context.Toggle">...</button>
+                    </div>
+                </PickerTemplate>
+            </DateRangePicker>
+            break;
+        case "inline-later":
+            <button id="change" @onclick="@(() => Changed = true)">Change</button>
+            <DateRangePicker Inline="Changed" @bind-StartDate="Start" @bind-EndDate="End" />
+            break;
+        case "code":
+            <button id="open" @onclick="@(() => Picker.Open())">Open</button>
+            <button id="toggle" @onclick="@(() => Picker.Toggle())">Toggle</button>
+            <DateRangePicker @ref="Picker" Id="picker" Prerender="Prerender" />
+            break;
+        case "own-input":
+            <DateRangePicker Id="group">
+                <PickerTemplate>
+                    <div id="@context.Id"><input id="picker" type="@Type" @onfocusin="context.Open" /></div>
+                </PickerTemplate>
+            </DateRangePicker>
+            break;
+        case "last-day":
+            <DateRangePicker Id="picker" StartDate="@(new DateTimeOffset(9999, 12, 31, 0, 0, 0, TimeSpan.Zero))" SingleDatePicker="true" />
+            break;
+        case "retry":
+            <button id="open" @onclick="OpenAndLogError">Open</button>
+            <DateRangePicker @ref="Picker" Id="picker" />
+            break;
+        case "removable-failure":
+            <button id="remove" @onclick="@(() => Changed = true)">Remove</button>
+            <button id="fail" @onclick="@(() => { Gate.TrySetException(new InvalidOperationException("handler")); Events.Add("failed"); })">Fail</button>
+            <button id="ping" @onclick="@(() => Events.Add("ping"))">Ping</button>
+            <ErrorBoundary>
+                <ChildContent>
+                    @if (!Changed)
+                    {
+                        <DateRangePicker Id="picker" Inline="true" StartDate="Start" EndDate="End" OnSelectionStart="@(_ => Gate.Task)" />
+                    }
+                </ChildContent>
+                <ErrorContent><p id="error">@context.Message</p></ErrorContent>
+            </ErrorBoundary>
+            break;
+        case "template-without-id":
+            <DateRangePicker>
+                <PickerTemplate><button id="open" @onclick="context.Toggle">Open</button></PickerTemplate>
+            </DateRangePicker>
+            break;
+        case "body":
+            <DateRangePicker Id="page">
+                <PickerTemplate><button id="open" @onclick="context.Toggle">Open</button></PickerTemplate>
+            </DateRangePicker>
             break;
     }
 </div>
@@ -90,15 +189,23 @@
     [SupplyParameterFromQuery] public bool KeepOpen { get; set; }
     [SupplyParameterFromQuery] public bool Linked { get; set; }
     [SupplyParameterFromQuery] public bool Tall { get; set; }
+    [SupplyParameterFromQuery] public bool Prerender { get; set; }
+    [SupplyParameterFromQuery] public bool Bold { get; set; }
+    [SupplyParameterFromQuery] public string Type { get; set; }
     [SupplyParameterFromQuery(Name = "left")] public int? LeftOverride { get; set; }
+    [SupplyParameterFromQuery(Name = "top")] public int? TopOverride { get; set; }
 
     private int Left => LeftOverride ?? 500;
-    private int Top => 400;
-    private bool Removed { get; set; }
+    private int Top => TopOverride ?? 400;
+    private bool Changed { get; set; }
+    private DateRangePicker Picker { get; set; }
     private PickerContainer Container { get; set; }
     private DateTimeOffset? Start { get; set; } = Date(5, 10);
     private DateTimeOffset? End { get; set; } = Date(5, 20);
     private List<string> Events { get; } = [];
+
+    private TaskCompletionSource Gate { get; } = new();
+    private RenderFragment<CalendarItem> BoldDay => item => @<b>@item.Day.Day</b>;
 
     private Dictionary<string, DateRange> Ranges { get; } = new()
     {
@@ -110,9 +217,21 @@
 
     private static string Format(DateTimeOffset? date) => date?.ToString("yyyy-MM-dd HH:mm") ?? "none";
 
+    private async Task OpenAndLogError()
+    {
+        try
+        {
+            await Picker.Open();
+        }
+        catch (Exception ex)
+        {
+            Events.Add(ex.GetType().Name);
+        }
+    }
+
     protected override void OnAfterRender(bool firstRender)
     {
-        // The container reference is only available after the first render
+        // The reference to the container is available only after the first render.
         if (firstRender) StateHasChanged();
     }
 }

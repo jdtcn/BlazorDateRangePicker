@@ -3,10 +3,10 @@
 <div class="d-md-flex flex-md-row-reverse align-items-center justify-content-between">
     <a class="btn btn-sm btn-bd-light my-2 my-md-0" href="https://github.com/jdtcn/BlazorDateRangePicker/blob/master/Demo.Shared/Pages/Limits.razor"
        title="View this file on GitHub" target="_blank" rel="noopener">View on GitHub</a>
-    <h3>Limiting the selectable date range</h3>
+    <h3>Limits for the dates</h3>
 </div>
 
-<p>Use these properties to limit selectable date range</p>
+<p>Use these properties to set limits for the dates that the user can select.</p>
 
 <table>
     <thead>
@@ -20,22 +20,22 @@
         <tr>
             <td><code class="language-plaintext highlighter-rouge">MinDate</code></td>
             <td>DateTimeOffset?</td>
-            <td>The earliest date a user may select.</td>
+            <td>The first date that the user can select.</td>
         </tr>
         <tr>
             <td><code class="language-plaintext highlighter-rouge">MaxDate</code></td>
             <td>DateTimeOffset?</td>
-            <td>The latest date a user may select.</td>
+            <td>The last date that the user can select.</td>
         </tr>
         <tr>
             <td><code class="language-plaintext highlighter-rouge">MinSpan</code></td>
             <td>TimeSpan?</td>
-            <td>The minimum span between the selected start and end dates.</td>
+            <td>The minimum time between the start date and the end date.</td>
         </tr>
         <tr>
             <td><code class="language-plaintext highlighter-rouge">MaxSpan</code></td>
             <td>TimeSpan?</td>
-            <td>The maximum span between the selected start and end dates.</td>
+            <td>The maximum time between the start date and the end date.</td>
         </tr>
     </tbody>
 </table>

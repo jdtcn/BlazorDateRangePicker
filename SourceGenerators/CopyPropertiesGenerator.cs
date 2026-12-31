@@ -9,7 +9,7 @@ public class CopyPropertiesGenerator : IIncrementalGenerator
 {
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
-        // Register a syntax receiver that will be created for each generation pass
+        // Find all classes that have properties.
         var classDeclarations = context.SyntaxProvider
             .CreateSyntaxProvider(
                 predicate: static (s, _) => IsClassWithProperties(s),
@@ -48,7 +48,8 @@ public class CopyPropertiesGenerator : IIncrementalGenerator
 
         foreach (var member in classSymbol.GetMembers())
         {
-            if (member is IPropertySymbol property && property.SetMethod != null)
+            // Do not copy Name. In a config it is the name of the config, but in a picker it is the name attribute of the input.
+            if (member is IPropertySymbol property && property.SetMethod != null && property.Name != "Name")
             {
                 properties.Add(property.Name);
             }

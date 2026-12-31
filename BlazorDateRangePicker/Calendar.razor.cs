@@ -31,21 +31,21 @@ namespace BlazorDateRangePicker
         private int CurrentMonth
         {
             get => CalendarData.Month.Month;
-            set => MonthSelected(value);
+            set => Picker.Observe(MonthSelected(value));
         }
 
         private int CurrentYear
         {
             get => CalendarData.Month.Year;
-            set => YearSelected(value);
+            set => Picker.Observe(YearSelected(value));
         }
 
         private bool PrevBtnVisible =>
-            (!Picker.MinDate.HasValue || Picker.MinDate < CalendarData.FirstDay)
+            (!Picker.MinDate.HasValue || Picker.MinDate.Value.Date < CalendarData.FirstDay.Date)
             && CalendarData.FirstDay.Date > DateTime.MinValue.Date
             && (Picker.LinkedCalendars != true || Side == SideType.Left);
         private bool NextBtnVisible =>
-            (!Picker.MaxDate.HasValue || Picker.MaxDate > CalendarData.LastDay)
+            (!Picker.MaxDate.HasValue || Picker.MaxDate.Value.Date > CalendarData.LastDay.Date)
             && CalendarData.LastDay.Date < DateTime.MaxValue.Date
             && (Picker.LinkedCalendars != true || Side == SideType.Right || Picker.ShowOnlyOneCalendar == true);
 
@@ -82,10 +82,47 @@ namespace BlazorDateRangePicker
         }
 
         /// <summary>
-        /// Counts from the month shown on screen, whatever the UTC offset of the date is
+        /// Counts from the month on the screen. The UTC offset of the date has no effect.
         /// </summary>
         private DateTimeOffset AddMonths(int months) =>
             new DateTimeOffset(CalendarData.Month.DateTime, TimeSpan.Zero).AddMonths(months);
+
+        private string MonthName(int offset)
+        {
+            var month = AddMonths(offset);
+            return $"{Picker.Culture.DateTimeFormat.GetMonthName(month.Month)} {month.Year}";
+        }
+
+        /// <summary>
+        /// The cells show Gregorian days. If the culture has a different default calendar, its long date is a different date.
+        /// Also, that calendar does not support all days.
+        /// </summary>
+        private string DayLabel(DateTimeOffset day)
+        {
+            var format = Picker.Culture.DateTimeFormat;
+            return format.Calendar is GregorianCalendar
+                ? day.ToString("D", Picker.Culture)
+                : $"{format.GetDayName(day.DayOfWeek)}, {day.Day} {format.GetMonthName(day.Month)} {day.Year}";
+        }
+
+        private bool IsSelected(CalendarItem item) =>
+            item.Day.Date == Picker.TStartDate?.Date
+            || (item.Day.Date > Picker.TStartDate?.Date && item.Day.Date <= Picker.TEndDate?.Date);
+
+        /// <summary>
+        /// Returns the day that gets the focus when the user moves into the calendar with the Tab key.
+        /// </summary>
+        private CalendarItem GetTabStop()
+        {
+            var days = CalendarData.Calendar.SelectMany(row => row)
+                .Where(d => !d.OutOfRange && d.Day.Month == CalendarData.Month.Month).ToList();
+
+            return days.Find(d => d.Day.Date == Picker.TStartDate?.Date)
+                ?? days.Find(d => d.Day.Date == Picker.TEndDate?.Date)
+                ?? days.Find(d => d.Day.Date == DateTime.Today)
+                ?? days.Find(d => !d.Disabled)
+                ?? days.FirstOrDefault();
+        }
 
         private Task MonthSelected(int month)
         {
@@ -104,13 +141,15 @@ namespace BlazorDateRangePicker
 
         private Task ClickDate(CalendarItem dt)
         {
-            if (dt.Disabled) return Task.CompletedTask;
+            // While the picker loads a month, it shows all days as disabled.
+            if (dt.Disabled || Picker.Loading) return Task.CompletedTask;
             return OnClickDate.InvokeAsync(dt.Day);
         }
 
         private Task OnMouseOverDate(DateTimeOffset date)
         {
-            if (Picker.HoverDate != date)
+            // Highlight the range only while the user selects it.
+            if (!Picker.TEndDate.HasValue && Picker.HoverDate != date)
             {
                 return OnHoverDate.InvokeAsync(date);
             }
@@ -121,18 +160,17 @@ namespace BlazorDateRangePicker
         {
             var weekRule = Picker.Culture.DateTimeFormat.CalendarWeekRule;
             var firstDayOfWeek = CalendarData.FirstDayOfWeek;
-            return DateTimeFormatInfo.CurrentInfo.Calendar.GetWeekOfYear(time, weekRule, firstDayOfWeek);
+            return Picker.Culture.DateTimeFormat.Calendar.GetWeekOfYear(time, weekRule, firstDayOfWeek);
         }
 
-        private int GetIso8601WeekOfYear(DateTime time)
+        /// <summary>
+        /// A row can start on any day and contain days of two ISO weeks. The Thursday is in the week that has the most days of the row.
+        /// </summary>
+        private static int? GetIsoWeek(List<CalendarItem> row)
         {
-            DayOfWeek day = CultureInfo.InvariantCulture.Calendar.GetDayOfWeek(time);
-            if (day >= DayOfWeek.Monday && day <= DayOfWeek.Wednesday)
-            {
-                time = time.AddDays(3);
-            }
-
-            return CultureInfo.InvariantCulture.Calendar.GetWeekOfYear(time, CalendarWeekRule.FirstFourDayWeek, DayOfWeek.Monday);
+            var days = row.Where(d => !d.OutOfRange).ToList();
+            var day = days.Find(d => d.Day.DayOfWeek == DayOfWeek.Thursday) ?? days.FirstOrDefault();
+            return day == null ? null : ISOWeek.GetWeekOfYear(day.Day.DateTime);
         }
     }
 }

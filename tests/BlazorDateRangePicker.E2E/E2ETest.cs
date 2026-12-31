@@ -3,7 +3,7 @@ using System.Collections.Concurrent;
 namespace BlazorDateRangePicker.E2E;
 
 /// <summary>
-/// Gives every test an isolated browser context. A Playwright trace is saved to TestResults/traces when a test fails.
+/// Gives each test an isolated browser context. If a test fails, saves a Playwright trace to TestResults/traces.
 /// </summary>
 public abstract class E2ETest(E2EFixture fixture) : IAsyncLifetime
 {
@@ -30,7 +30,7 @@ public abstract class E2ETest(E2EFixture fixture) : IAsyncLifetime
         Page.PageError += (_, error) => BrowserErrors.Enqueue(error);
         Page.Console += (_, message) =>
         {
-            // The development server looks for optional hot reload settings
+            // The development server requests optional hot reload settings. Ignore these errors.
             if (message.Type == "error" && !message.Location.Contains("favicon") && !message.Location.Contains("dotnet-browser-tools"))
                 BrowserErrors.Enqueue($"{message.Text} ({message.Location})");
         };
@@ -39,19 +39,23 @@ public abstract class E2ETest(E2EFixture fixture) : IAsyncLifetime
     public async ValueTask DisposeAsync()
     {
         var test = TestContext.Current;
-        var failed = test.TestState?.Result == TestResult.Failed;
+        var testFailed = test.TestState?.Result == TestResult.Failed;
+        var failed = testFailed || !BrowserErrors.IsEmpty;
         await _context.Tracing.StopAsync(new()
         {
             Path = failed ? Path.Combine("TestResults", "traces", $"{test.Test?.UniqueID}.zip") : null
         });
         await _context.DisposeAsync();
         GC.SuppressFinalize(this);
+
+        // Examine the console after each test. A failed test already has its own message.
+        if (!testFailed) AssertNoBrowserErrors();
     }
 
     protected async Task GoTo(string scenario)
     {
         await Page.GotoAsync(Fixture.TestHostUrl + scenario);
-        // The page is not prerendered, so the heading appears when it is interactive
+        // The page has no prerendering. Thus, the heading appears only when the page is interactive.
         await Expect(Page.Locator("#outside")).ToBeVisibleAsync();
     }
 
@@ -65,6 +69,9 @@ public abstract class E2ETest(E2EFixture fixture) : IAsyncLifetime
     protected ILocator Day(int day, string side = "left") =>
         Page.Locator($".drp-calendar.{side} tbody td:not(.ends):not(.week)")
             .GetByText(day.ToString(), new() { Exact = true });
+
+    /// <summary>Removes the collected errors. Use this method in a test that causes an error intentionally.</summary>
+    protected void ForgetBrowserErrors() => BrowserErrors.Clear();
 
     protected void AssertNoBrowserErrors() => Assert.True(BrowserErrors.IsEmpty, string.Join(Environment.NewLine, BrowserErrors));
 

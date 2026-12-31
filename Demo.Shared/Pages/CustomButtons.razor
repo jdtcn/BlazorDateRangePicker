@@ -7,9 +7,8 @@
 </div>
 
 <p>
-    Override
-    <code class="language-plaintext highlighter-rouge">ButtonsTemplate</code>
-    template if you want to add additional buttons.
+    To add more buttons, set
+    <code class="language-plaintext highlighter-rouge">ButtonsTemplate</code>.
 </p>
 
 <Example Text="@ExampleText">
@@ -43,11 +42,9 @@
 
     async Task ResetClick(MouseEventArgs e, DateRangePicker picker)
     {
-        StartDate = null;
-        EndDate = null;
-        // Close the picker
-        await Picker.Close();
-        // Fire OnRangeSelectEvent
+        // Clear the dates and close the picker.
+        await Picker.Reset();
+        // Raise the OnRangeSelect event.
         await Picker.OnRangeSelect.InvokeAsync(new DateRange());
     }
 
@@ -78,11 +75,9 @@
         "    DateTimeOffset? EndDate { get; set; }\n\n" +
         "    async Task ResetClick(MouseEventArgs e, DateRangePicker picker)\n" +
         "    {\n" +
-        "        StartDate = null;\n" +
-        "        EndDate = null;\n" +
-        "        // Close the picker\n" +
-        "        await Picker.Close();\n" +
-        "        // Fire OnRangeSelectEvent\n" +
+        "        // Clear the dates and close the picker.\n" +
+        "        await Picker.Reset();\n" +
+        "        // Raise the OnRangeSelect event.\n" +
         "        await Picker.OnRangeSelect.InvokeAsync(new DateRange());\n" +
         "    }\n" +
         "}";

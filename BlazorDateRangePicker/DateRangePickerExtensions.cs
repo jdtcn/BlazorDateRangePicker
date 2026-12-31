@@ -12,7 +12,7 @@ namespace BlazorDateRangePicker
     public static class DateRangePickerExtensions
     {
         /// <summary>
-        /// Adds a singleton <see cref="DateRangePickerConfig"/> instance to the DI
+        /// Adds a singleton <see cref="DateRangePickerConfig"/> to the service collection.
         /// </summary>
         public static IServiceCollection AddDateRangePicker(this IServiceCollection services,
             DateRangePickerConfig configuration,
@@ -20,13 +20,13 @@ namespace BlazorDateRangePicker
         {
             ArgumentNullException.ThrowIfNull(configuration);
 
-            configuration.Name = configName;
+            if (configName != null) configuration.Name = configName;
             services.AddSingleton(configuration);
             return services;
         }
 
         /// <summary>
-        /// Adds a singleton <see cref="DateRangePickerConfig"/> instance to the DI
+        /// Adds a singleton <see cref="DateRangePickerConfig"/> to the service collection.
         /// </summary>
         public static IServiceCollection AddDateRangePicker(this IServiceCollection services,
             Action<DateRangePickerConfig> configure,

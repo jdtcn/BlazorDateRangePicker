@@ -6,10 +6,19 @@
     <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
     <GenerateEmbeddedFilesManifest>true</GenerateEmbeddedFilesManifest>
     <IsPackable>true</IsPackable>
-    <LangVersion>preview</LangVersion>
+    <LangVersion>14.0</LangVersion>
     <RazorLangVersion>latest</RazorLangVersion>
 
-    <Version>6.3.0</Version>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- Some public members have no comment. The compiler reads the file headers as XML comments. -->
+    <NoWarn>$(NoWarn);CS1591;CS1587</NoWarn>
+    <IsAotCompatible Condition="$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net8.0'))">true</IsAotCompatible>
+
+    <!-- "dotnet pack" fails if the public API is not compatible with this published version. -->
+    <EnablePackageValidation>true</EnablePackageValidation>
+    <PackageValidationBaselineVersion>6.3.0</PackageValidationBaselineVersion>
+
+    <Version>6.4.0</Version>
     <Authors>Sergey Zaikin</Authors>
     <PackageId>BlazorDateRangePicker</PackageId>
     <Title>Blazor Date Range Picker</Title>
@@ -18,9 +27,13 @@
     <RepositoryUrl>https://github.com/jdtcn/BlazorDateRangePicker</RepositoryUrl>
     <PackageTags>blazor;daterangepicker;datepicker</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
   </PropertyGroup>
 
   <ItemGroup>
+    <None Include="..\README.md" Pack="true" PackagePath="\" />
     <SupportedPlatform Include="browser" />
   </ItemGroup>
 

@@ -1,3 +1,5 @@
+using Microsoft.Extensions.DependencyInjection;
+
 namespace BlazorDateRangePicker.Tests;
 
 public class SelectionTests : PickerTestBase
@@ -84,6 +86,100 @@ public class SelectionTests : PickerTestBase
         Assert.Contains("start-date", Day(cut, 10).ClassList);
     }
 
+    // Start and end are the times of the time picker. The end keeps its day, but its time moves to the limit.
+    [Theory]
+    [InlineData(18, 23, null, 24, 11, 11, 18)]
+    [InlineData(9, 8, 24, null, 11, 11, 9)]
+    [InlineData(18, 23, 24, 24, 11, 11, 18)]
+    [InlineData(6, 23, 24, 24, 11, 11, 6)]
+    public void Clicked_range_is_in_the_spans(int start, int end, int? minHours, int? maxHours, int click, int endDay, int endHour)
+    {
+        var cut = Render<DateRangePicker>(p => p
+            .Add(x => x.TimePicker, true)
+            .Add(x => x.StartDate, D(2024, 5, 1, start))
+            .Add(x => x.EndDate, D(2024, 5, 2, end))
+            .Add(x => x.MinSpan, minHours.HasValue ? TimeSpan.FromHours(minHours.Value) : null)
+            .Add(x => x.MaxSpan, maxHours.HasValue ? TimeSpan.FromHours(maxHours.Value) : null));
+
+        ClickDay(cut, 10);
+        ClickDay(cut, click);
+
+        Assert.Equal((D(2024, 5, 10, start), D(2024, 5, endDay, endHour)), (cut.Instance.TStartDate, cut.Instance.TEndDate));
+    }
+
+    [Theory]
+    [InlineData(1, 10)]
+    [InlineData(7, 16)]
+    public void Equal_spans_permit_one_end_day(int days, int endDay)
+    {
+        IRenderedComponent<DateRangePicker> RenderSpans() => RenderMay(p => p
+            .Add(x => x.MinSpan, TimeSpan.FromDays(days))
+            .Add(x => x.MaxSpan, TimeSpan.FromDays(days)));
+        var clicked = RenderSpans();
+        var typed = RenderSpans();
+
+        ClickDay(clicked, 10);
+        Assert.Equal([endDay], AvailableFrom(clicked, 10));
+        ClickDay(clicked, endDay);
+        Apply(clicked);
+        typed.Find("input").Input($"5/10/2024 - 5/{endDay}/2024");
+
+        var expected = (D(2024, 5, 10), D(2024, 5, endDay + 1).AddTicks(-1));
+        Assert.Equal(expected, (clicked.Instance.StartDate, clicked.Instance.EndDate));
+        Assert.Equal(expected, (typed.Instance.StartDate, typed.Instance.EndDate));
+    }
+
+    [Theory]
+    [InlineData("range")]
+    [InlineData("text")]
+    [InlineData("parent")]
+    public async Task Highlight_of_the_pointer_does_not_stay_after_a_different_selection(string action)
+    {
+        var cut = RenderMay(p => p
+            .Add(x => x.AlwaysShowCalendars, true)
+            .Add(x => x.Ranges, new() { ["Two days"] = new() { Start = D(2024, 5, 6), End = D(2024, 5, 7) } }));
+        await Open(cut);
+        ClickDay(cut, 14);
+        Day(cut, 25).MouseOver();
+        Assert.Contains("in-range", Day(cut, 20).ClassList);
+
+        if (action == "range") cut.Find(".ranges li").Click();
+        else if (action == "text") cut.Find("input").Input("5/6/2024 - 5/7/2024");
+        else cut.Render(p => p.Add(x => x.StartDate, D(2024, 5, 6)).Add(x => x.EndDate, D(2024, 5, 7)));
+
+        Assert.Equal(["6", "7"], Texts(cut, ".left tbody td.in-range"));
+    }
+
+    [Fact]
+    public async Task Day_cannot_be_clicked_while_a_month_loads()
+    {
+        var gate = Task.CompletedTask;
+        var cut = RenderMay(p => p.Add(x => x.OnMonthChangedAsync, (CancellationToken _) => gate));
+        await Open(cut);
+        var slow = new TaskCompletionSource();
+        gate = slow.Task;
+        cut.Find(".left .monthselect").Change("3");
+
+        cut.FindAll(".left tbody td")[18].Click();
+        Assert.Equal((10, 20), (cut.Instance.TStartDate?.Day, cut.Instance.TEndDate?.Day));
+
+        await cut.InvokeAsync(slow.SetResult);
+        ClickDay(cut, 14);
+        Assert.Equal(D(2024, 3, 14), cut.Instance.TStartDate);
+    }
+
+    [Fact]
+    public async Task Cancel_in_a_single_picker_ignores_EndDate()
+    {
+        var cut = RenderMay(p => p.Add(x => x.SingleDatePicker, true).Add(x => x.AutoApply, false));
+        await Open(cut);
+        ClickDay(cut, 15);
+
+        cut.Find(".cancelBtn").Click();
+
+        Assert.Equal((D(2024, 5, 10), D(2024, 5, 10)), (cut.Instance.TStartDate, cut.Instance.TEndDate));
+    }
+
     [Fact]
     public async Task AutoApply_applies_after_the_second_click()
     {
@@ -116,6 +212,38 @@ public class SelectionTests : PickerTestBase
         Assert.Equal(selected.Start, selected.End);
         Assert.Equal("5/17/2024", cut.Find("input").GetAttribute("value"));
         Assert.False(IsOpen(cut));
+    }
+
+    // EndDate is null if the parent binds only StartDate, or if there is no selection.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SingleDatePicker_applies_once_when_EndDate_is_empty(bool fromConfig)
+    {
+        if (fromConfig) Services.AddDateRangePicker(c => c.SingleDatePicker = true);
+        var log = new List<string>();
+        var cut = Render<DateRangePicker>(p =>
+        {
+            if (!fromConfig) p.Add(x => x.SingleDatePicker, true).Add(x => x.EndDate, null);
+            p.Add(x => x.StartDate, D(2024, 5, 10))
+                .Add(x => x.OnSelectionStart, d => log.Add($"start {d:dd}"))
+                .Add(x => x.OnSelectionEnd, d => log.Add($"end {d:dd}"))
+                .Add(x => x.OnRangeSelect, r => log.Add($"range {r.Start:dd}-{r.End:dd}"));
+        });
+
+        ClickDay(cut, 15);
+
+        Assert.Equal(["start 15", "range 15-15"], log);
+    }
+
+    [Fact]
+    public void Single_picker_end_follows_a_new_start_from_the_parent()
+    {
+        var cut = Render<DateRangePicker>(p => p.Add(x => x.SingleDatePicker, true).Add(x => x.StartDate, D(2024, 5, 10)));
+
+        cut.Render(p => p.Add(x => x.StartDate, D(2024, 5, 12)));
+
+        Assert.Equal((D(2024, 5, 12), D(2024, 5, 12)), (cut.Instance.TStartDate, cut.Instance.TEndDate));
     }
 
     [Fact]
@@ -168,13 +296,99 @@ public class SelectionTests : PickerTestBase
     }
 
     [Fact]
-    public void Hover_is_ignored_when_the_range_is_complete()
+    public void Click_clears_hover()
     {
         var cut = RenderMay();
+        ClickDay(cut, 10);
+        Day(cut, 14).MouseOver();
+
+        ClickDay(cut, 12);
+
+        Assert.Null(cut.Instance.HoverDate);
+        Assert.DoesNotContain("in-range", Day(cut, 14).ClassList);
+    }
+
+    [Fact]
+    public async Task Cancel_clears_hover()
+    {
+        var cut = RenderMay();
+        await Open(cut);
+        ClickDay(cut, 10);
+        Day(cut, 25).MouseOver();
+
+        cut.Find(".cancelBtn").Click();
+
+        Assert.Null(cut.Instance.HoverDate);
+        Assert.DoesNotContain("in-range", Day(cut, 25).ClassList);
+    }
+
+    [Fact]
+    public async Task New_selection_does_not_change_the_range_that_is_being_applied()
+    {
+        var answer = new TaskCompletionSource<bool>();
+        var slow = false;
+        DateRange applied = null;
+        var cut = RenderMay(p => p
+            .Add(x => x.OnRangeSelect, v => applied = v)
+            .Add(x => x.DaysEnabledFunctionAsync, _ => slow ? answer.Task : Task.FromResult(true)));
+        await Open(cut);
+        slow = true;
+        var applying = cut.Find(".applyBtn").ClickAsync();
+        slow = false;
+
+        await Open(cut);
+        await cut.InvokeAsync(() => cut.Instance.ClickDate(D(2024, 6, 5)));
+        await cut.InvokeAsync(() => answer.SetResult(true));
+        await applying;
+
+        Assert.Equal((10, 20), (applied?.Start.Day, applied?.End.Day));
+        Assert.Equal((D(2024, 6, 5), null), (cut.Instance.TStartDate, cut.Instance.TEndDate));
+    }
+
+    [Fact]
+    public async Task OnClosed_handler_can_change_the_applied_dates()
+    {
+        IRenderedComponent<DateRangePicker> cut = null;
+        cut = RenderMay(p => p.Add(x => x.OnClosed, () => cut.Instance.TEndDate = D(2024, 5, 18)));
+        await Open(cut);
+
+        Apply(cut);
+
+        Assert.Equal(D(2024, 5, 18), cut.Instance.EndDate);
+    }
+
+    [Fact]
+    public void Events_are_raised_in_order()
+    {
+        var log = new List<string>();
+        var cut = RenderMay(p => p
+            .Add(x => x.StartDateChanged, _ => log.Add("start"))
+            .Add(x => x.EndDateChanged, _ => log.Add("end"))
+            .Add(x => x.OnRangeSelect, _ => log.Add("range"))
+            .Add(x => x.OnClosed, () => log.Add("closed")));
+
+        ClickDay(cut, 1);
+        ClickDay(cut, 2);
+        Apply(cut);
+
+        Assert.Equal(["closed", "start", "end", "range"], log);
+    }
+
+    [Fact]
+    public void Hover_is_ignored_when_the_range_is_complete()
+    {
+        var calls = 0;
+        var cut = RenderMay(p => p.Add(x => x.DaysEnabledFunction, _ =>
+        {
+            calls++;
+            return true;
+        }));
+        calls = 0;
 
         Day(cut, 25).MouseOver();
 
         Assert.Null(cut.Instance.HoverDate);
+        Assert.Equal(0, calls);
     }
 
     [Fact]
@@ -206,10 +420,34 @@ public class SelectionTests : PickerTestBase
         Assert.Contains("disabled", Day(cut, 12).ClassList);
         Assert.Contains("available", Day(cut, 13).ClassList);
         Assert.Contains("available", Day(cut, 16).ClassList);
-        Assert.Contains("disabled", Day(cut, 18).ClassList);
-        ClickDay(cut, 18);
+        Assert.Contains("disabled", Day(cut, 17).ClassList);
+        ClickDay(cut, 17);
         Assert.Null(cut.Instance.TEndDate);
     }
+
+    // The user selects the time of the end date later. Thus, the limits must not disable a day too early.
+    [Theory]
+    [InlineData(0, 1, null, 10, 31)]
+    [InlineData(18, 1, null, 10, 31)]
+    [InlineData(0, null, 8, 10, 10)]
+    [InlineData(9, null, 8, 10, 10)]
+    [InlineData(18, 72, 168, 13, 17)]
+    public void Span_limits_take_the_start_time_into_account(int startHour, int? minHours, int? maxHours, int first, int last)
+    {
+        var cut = Render<DateRangePicker>(p => p
+            .Add(x => x.TimePicker, true)
+            .Add(x => x.StartDate, D(2024, 5, 1, startHour))
+            .Add(x => x.EndDate, D(2024, 5, 2, 17, 45))
+            .Add(x => x.MinSpan, minHours.HasValue ? TimeSpan.FromHours(minHours.Value) : null)
+            .Add(x => x.MaxSpan, maxHours.HasValue ? TimeSpan.FromHours(maxHours.Value) : null));
+
+        ClickDay(cut, 10);
+
+        Assert.Equal(Enumerable.Range(first, last - first + 1), AvailableFrom(cut, 10));
+    }
+
+    private static IEnumerable<int> AvailableFrom(IRenderedComponent<DateRangePicker> cut, int day) =>
+        cut.FindAll(".left tbody td.available:not(.ends)").Select(td => int.Parse(td.TextContent)).Where(d => d >= day);
 
     [Theory]
     [InlineData(false)]
@@ -264,6 +502,21 @@ public class SelectionTests : PickerTestBase
 
         Assert.Equal("5/2/2024 - 5/4/2024", cut.Find("input").GetAttribute("value"));
         Assert.Contains("start-date", Day(cut, 2).ClassList);
+    }
+
+    // The README uses this method for a custom reset button.
+    [Fact]
+    public async Task Reset_clears_dates_that_are_not_applied()
+    {
+        var cut = Render<DateRangePicker>(p => p.Add(x => x.StartDate, null).Add(x => x.EndDate, null));
+        await Open(cut);
+        ClickDay(cut, 10);
+        ClickDay(cut, 12);
+
+        await cut.InvokeAsync(() => cut.Instance.Reset());
+
+        Assert.Equal(string.Empty, cut.Find("input").GetAttribute("value"));
+        Assert.False(IsOpen(cut));
     }
 
     [Fact]

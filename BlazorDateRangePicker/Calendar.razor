@@ -4,23 +4,28 @@
     * license: Licensed under the MIT license. See http://www.opensource.org/licenses/mit-license.php
 *@
 
-<table class="table-condensed">
+@using System.Globalization
+@* The grid is the tbody. The first header row contains the month buttons, and they are not a part of the grid.
+   A hidden month button keeps its tabindex. If it had the focus, the browser must not remove the focus. *@
+<table class="table-condensed" role="presentation">
     <thead>
         <tr>
             @if (Picker.ShowWeekNumbers == true || Picker.ShowISOWeekNumbers == true)
             {
                 <th></th>
             }
-            <th class="@(PrevBtnVisible ? "prev available" : "")" @onclick="@(_ => PreviousMonth(PrevBtnVisible))"><span></span></th>
+            <th role="@(PrevBtnVisible ? "button" : null)" tabindex="@(PrevBtnVisible ? "0" : "-1")" aria-label="@(PrevBtnVisible ? MonthName(-1) : null)"
+                class="@(PrevBtnVisible ? "prev available" : "")" @onclick="@(_ => PreviousMonth(PrevBtnVisible))"><span></span></th>
             <th colspan="5" class="month">
                 @if (Picker.ShowDropdowns == true)
                 {
-                    var inMinYear = CurrentYear == MinYear;
-                    var inMaxYear = CurrentYear == MaxYear;
-                    <select class="monthselect" @bind="@CurrentMonth">
+                    var inMinYear = CurrentYear == Picker.MinDate?.Year;
+                    var inMaxYear = CurrentYear == Picker.MaxDate?.Year;
+                    var afterMaxYear = CurrentYear > Picker.MaxDate?.Year;
+                    <select class="monthselect" aria-label="@Picker.MonthLabel" @bind="@CurrentMonth">
                         @for (var m = 1; m < 13; m++)
                         {
-                            var enabled = (!inMinYear || (m >= Picker.MinDate?.Month)) && (!inMaxYear || (m <= Picker.MaxDate?.Month)) && CurrentYear <= MaxYear;
+                            var enabled = (!inMinYear || (m >= Picker.MinDate?.Month)) && (!inMaxYear || (m <= Picker.MaxDate?.Month)) && !afterMaxYear;
                             var selected = m == CurrentMonth;
                             <option @key="m" selected="@selected" disabled="@(!enabled)" value="@m">
                                 @Picker.Culture.DateTimeFormat.GetMonthName(m)
@@ -28,7 +33,11 @@
                         }
                     </select>
 
-                    <select class="yearselect" @bind="CurrentYear">
+                    <select class="yearselect" aria-label="@Picker.YearLabel" @bind="CurrentYear">
+                        @if (CurrentYear < MinYear)
+                        {
+                            <option @key="CurrentYear" value="@CurrentYear" selected="true">@CurrentYear</option>
+                        }
                         @for (var y = MinYear; y <= MaxYear; y++)
                         {
                             <option @key="y" value="@y" selected="@(y == CurrentYear)">@y</option>
@@ -44,7 +53,8 @@
                     @Picker.Culture.DateTimeFormat.GetMonthName(CalendarData.Month.Month)<text>&nbsp;</text>@CalendarData.Month.Year
                 }
             </th>
-            <th class="@(NextBtnVisible ? "next available" : "")" @onclick="@(_ => NextMonth(NextBtnVisible))"><span></span></th>
+            <th role="@(NextBtnVisible ? "button" : null)" tabindex="@(NextBtnVisible ? "0" : "-1")" aria-label="@(NextBtnVisible ? MonthName(1) : null)"
+                class="@(NextBtnVisible ? "next available" : "")" @onclick="@(_ => NextMonth(NextBtnVisible))"><span></span></th>
 
         </tr>
         <tr>
@@ -61,20 +71,23 @@
 
         </tr>
     </thead>
-    <tbody>
+    @{ var tabStop = GetTabStop(); }
+    <tbody role="grid" aria-label="@MonthName(0)" aria-multiselectable="@(Picker.SingleDatePicker == true ? null : "true")"
+           data-month="@CalendarData.Month.ToString("yyyy-MM", CultureInfo.InvariantCulture)"
+           data-tabstop="@tabStop?.Day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)">
         @foreach (var row in CalendarData.Calendar)
         {
-            <tr>
+            <tr role="row">
                 @if (Picker.ShowWeekNumbers == true)
                 {
-                    <td class="week">
+                    <td class="week" role="rowheader">
                         @GetWeekOfYear(row[0].Day.DateTime)
                     </td>
                 }
                 else if (Picker.ShowISOWeekNumbers == true)
                 {
-                    <td class="week">
-                        @GetIso8601WeekOfYear(row[0].Day.DateTime)
+                    <td class="week" role="rowheader">
+                        @GetIsoWeek(row)
                     </td>
                 }
                
@@ -82,21 +95,22 @@
                 {
                     if (dt.OutOfRange)
                     {
-                        @if (Picker.DayTemplate != null)
-                        {
-                            @Picker.DayTemplate(dt)
-                        }
-                        else
-                        {
-                            <td class="disabled">-</td>
-                        }
+                        <td class="disabled" role="gridcell" aria-disabled="true">-</td>
                         continue;
                     }
 
-                    if (dt.Hover == null) dt.Hover = () => OnMouseOverDate(dt.Day);
-                    if (dt.Click == null) dt.Click = () => ClickDate(dt);
+                    if (dt.Hover == null) dt.Hover = () => Picker.Observe(OnMouseOverDate(dt.Day));
+                    if (dt.Click == null) dt.Click = () => Picker.Observe(ClickDate(dt));
 
-                    <td class="@(Picker.Loading ? "disabled" : dt.ClassNames)" 
+                    @* A label hides the content of DayTemplate from screen readers. *@
+                    <td class="@(Picker.Loading ? "disabled" : dt.ClassNames)"
+                        role="gridcell"
+                        tabindex="@(dt == tabStop ? "0" : "-1")"
+                        aria-selected="@(IsSelected(dt) ? "true" : "false")"
+                        aria-disabled="@(Picker.Loading || dt.Disabled ? "true" : null)"
+                        aria-current="@(dt.Day.Date == DateTime.Today ? "date" : null)"
+                        aria-label="@(Picker.DayTemplate == null ? DayLabel(dt.Day) : null)"
+                        data-date="@dt.Day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)"
                         @onmouseover="@dt.Hover" 
                         @onclick="@dt.Click">
                         @if (Picker.DayTemplate != null)

@@ -1,6 +1,6 @@
 name: Deploy demo
 
-# Called by the release, can also be started manually: Actions -> Deploy demo -> Run workflow
+# The release workflow calls this workflow. To start it manually: Actions -> Deploy demo -> Run workflow
 on:
   workflow_dispatch:
   workflow_call:
@@ -27,30 +27,30 @@ jobs:
       url: https://blazordaterangepicker.azurewebsites.net
     permissions:
       contents: read
-      id-token: write # Azure login without a stored password
+      id-token: write # for the Azure login without a stored password
     steps:
       - name: Check the branch
         if: github.ref != 'refs/heads/master'
         run: |
-          echo "::error::The demo is deployed from master only"; exit 1
+          echo "::error::You can deploy the demo only from master"; exit 1
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 11.0.x
       - run: dotnet publish Demo.ClientSideApp -c Release -o publish
-      - uses: azure/login@v3
+      - uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-      - uses: azure/webapps-deploy@v3
+      - uses: azure/webapps-deploy@02a81bead70021f5284939794bcec79c271ab383 # v3.0.8
         with:
           app-name: BlazorDateRangePicker
           package: publish
-          clean: true # file names contain a hash, old ones would pile up
-      - name: Wait until the new version is served
+          clean: true # The file names contain a hash. Without this option, the old files stay on the server.
+      - name: Wait for the new version
         run: |
-          # The name contains a hash of the library, a missing file gets index.html instead
+          # The file name contains a hash of the library. If the file does not exist, the server returns index.html.
           file=$(basename publish/wwwroot/_framework/BlazorDateRangePicker.*.wasm)
           for _ in {1..30}; do
             type=$(curl -s -o /dev/null -m 30 -w '%{content_type}' "$DEMO_URL/_framework/$file" || true)

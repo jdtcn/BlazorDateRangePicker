@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  # The caller's name is used when the workflow is called from the release
+  # If the release workflow calls this workflow, github.workflow is the name of the release workflow.
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
@@ -38,7 +38,13 @@ jobs:
           dotnet test --project tests/BlazorDateRangePicker.Tests -c Release --no-build
           --report-xunit-trx --coverage --coverage-output-format cobertura
           --results-directory TestResults
-      - name: Check that the package can be created
+      - name: Test in time zones far from UTC
+        run: |
+          for zone in Pacific/Kiritimati Pacific/Honolulu; do
+            echo "Time zone: $zone"
+            TZ=$zone dotnet test --project tests/BlazorDateRangePicker.Tests -c Release --no-build -f net11.0
+          done
+      - name: Make sure that the package builds
         run: dotnet pack BlazorDateRangePicker -c Release --no-build -o artifacts
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}

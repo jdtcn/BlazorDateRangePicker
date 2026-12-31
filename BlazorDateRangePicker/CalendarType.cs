@@ -36,13 +36,55 @@ namespace BlazorDateRangePicker
 
         public async Task ChangeMonth(DateTimeOffset month)
         {
-            Month = month;
+            SetMonth(month);
             await CalculateCalendar();
         }
 
+        internal void SetMonth(DateTimeOffset month) => Month = month;
+
         public async Task CalculateCalendar()
         {
-            var calendar = Calendar ?? [];
+            Layout();
+            var month = Month;
+            var layout = _layout;
+            var current = ++_newest;
+            if (_oldest == 0) _oldest = current;
+
+            bool IsActive() => layout == _layout && (current == _newest || current == _oldest);
+
+            try
+            {
+                foreach (var item in Calendar.SelectMany(row => row).ToList())
+                {
+                    if (item.OutOfRange) continue;
+
+                    await UpdateCellClasses(item, month, current, IsActive);
+                    if (!IsActive()) return;
+                }
+            }
+            finally
+            {
+                // The newest calculation makes the older ones unnecessary. If the oldest one completes first, protect the newest one.
+                if (current == _newest) _oldest = 0;
+                else if (current == _oldest) _oldest = _newest;
+            }
+        }
+
+        // User functions can be asynchronous. Thus, a new calculation can start before the previous one completes.
+        // Only the newest and the oldest calculation continue. The oldest one must complete.
+        // If not, a parent that renders frequently always stops the calculation, and the new days stay disabled.
+        // If the days change, all calculations in progress stop.
+        private int _newest;
+        private int _oldest;
+        private int _layout;
+
+        /// <summary>
+        /// Puts the dates of the month into the cells and does not wait for user functions.
+        /// After this call, Blazor can render the calendar at any time.
+        /// </summary>
+        internal void Layout()
+        {
+            var calendar = Calendar ??= [];
             for (var i = calendar.Count; i < 6; i++)
             {
                 calendar.Add([]);
@@ -52,6 +94,7 @@ namespace BlazorDateRangePicker
             if (startDayOffset > 0) startDayOffset -= 7;
             if (DayOfWeek == FirstDayOfWeek) startDayOffset = -7;
 
+            var changed = false;
             int col = 0, row = 0;
             for (var i = 0; i < 42; i++, col++)
             {
@@ -77,40 +120,49 @@ namespace BlazorDateRangePicker
 
                 var day = new DateTimeOffset(Month.Year, Month.Month, 1, 12, 0, 0, TimeSpan.Zero).AddDays(startDayOffset + i);
                 if (calendar[row][col].Day != day)
+                {
                     calendar[row][col].Day = day;
-
-                await UpdateCellClasses(calendar[row][col]);
+                    // The user cannot select the new date before the user functions return a result.
+                    calendar[row][col].Disabled = true;
+                    calendar[row][col].ClassNames = "disabled";
+                    changed = true;
+                }
             }
-            Calendar = calendar;
+
+            if (changed)
+            {
+                _layout++;
+                _oldest = 0;
+            }
         }
 
-        private async Task UpdateCellClasses(CalendarItem day)
+        private async Task UpdateCellClasses(CalendarItem day, DateTimeOffset month, int calculation, Func<bool> isActive)
         {
             var classes = new List<string>();
             var disabled = false;
             var dt = day.Day;
-            // Highlight today's date
+            // Highlight the current date.
             if (dt.Date == DateTime.Today)
             { classes.Add("today"); }
 
-            // Highlight weekends
+            // Highlight the weekends.
             if (dt.DayOfWeek == DayOfWeek.Saturday || dt.DayOfWeek == DayOfWeek.Sunday)
             { classes.Add("weekend"); }
 
-            // Grey out the dates in other months displayed at beginning and end of this calendar
-            if (dt.Month != Month.Month)
+            // Show the dates of the adjacent months in grey.
+            if (dt.Month != month.Month)
             {
                 classes.Add("off");
                 classes.Add("ends");
             }
-            // Don't allow selection of dates before the minimum date
+            // Disable the dates before the minimum date.
             if (Picker.MinDate.HasValue && dt.Date < Picker.MinDate.Value.Date)
             {
                 classes.Add("off");
                 classes.Add("disabled");
                 disabled = true;
             }
-            // Don't allow selection of dates after the maximum date
+            // Disable the dates after the maximum date.
             if (Picker.MaxDate.HasValue && dt.Date > Picker.MaxDate.Value.Date)
             {
                 classes.Add("off");
@@ -118,56 +170,60 @@ namespace BlazorDateRangePicker
                 disabled = true;
             }
 
-            if (Picker.MinSpan.HasValue && Picker.TStartDate.HasValue && Picker.TEndDate == null
-                && dt - Picker.TStartDate >= TimeSpan.Zero && dt - Picker.TStartDate < Picker.MinSpan)
+            // The user selects the end date now. Apply the span limits.
+            var (tooClose, tooFar) = Picker.TEndDate == null && Picker.TStartDate.HasValue
+                ? CheckSpan(dt.Date, Picker.TStartDate.Value.DateTime)
+                : (false, false);
+
+            if (tooClose)
             {
                 classes.Add("disabled");
                 disabled = true;
             }
 
-            if (Picker.MaxSpan.HasValue && Picker.TStartDate.HasValue && Picker.TEndDate == null
-                && dt - Picker.TStartDate > Picker.MaxSpan)
+            if (tooFar)
             {
                 classes.Add("off");
                 classes.Add("disabled");
                 disabled = true;
             }
 
-            // Don't allow selection of date if a custom function decides it's invalid
+            // Disable the date if a user function returns false.
             if (await IsDayDisabled(dt))
             {
                 classes.Add("disabled");
                 disabled = true;
             }
 
-            // Highlight the currently selected start date
-            if (dt.ToString("yyyy-MM-dd") == Picker.TStartDate?.ToString("yyyy-MM-dd"))
+            // Highlight the selected start date.
+            if (dt.Date == Picker.TStartDate?.Date)
             {
                 classes.Add("active");
                 classes.Add("start-date");
             }
 
-            // Highlight the currently selected end date
-            if (Picker.TEndDate != null && dt.ToString("yyyy-MM-dd") == Picker.TEndDate?.ToString("yyyy-MM-dd"))
+            // Highlight the selected end date.
+            if (dt.Date == Picker.TEndDate?.Date)
             {
                 classes.Add("active");
                 classes.Add("end-date");
             }
 
-            // Highlight dates in-between the selected dates
-            if (Picker.TEndDate != null && dt > Picker.TStartDate && dt < Picker.TEndDate)
+            // Highlight the dates between the selected dates.
+            if (dt.Date >= Picker.TStartDate?.Date && dt.Date <= Picker.TEndDate?.Date)
             {
                 classes.Add("in-range");
             }
 
-            // Apply custom classes for this date
+            // Add the custom classes of this date.
             if (Picker.CustomDateFunction != null)
             {
                 classes.Add(await GetCustomDateClass(dt));
             }
 
-            // Highlight dates in-between the selected dates when hover
-            if ((dt > Picker.TStartDate && dt < Picker.HoverDate) || dt.Date == Picker.HoverDate?.Date)
+            // Highlight the dates between the start date and the date under the pointer.
+            var hoverDate = Picker.TEndDate == null ? Picker.HoverDate?.Date : null;
+            if ((dt.Date >= Picker.TStartDate?.Date && dt.Date < hoverDate) || dt.Date == hoverDate)
             {
                 classes.Add("in-range");
             }
@@ -177,11 +233,41 @@ namespace BlazorDateRangePicker
                 classes.Add("available");
             }
 
+            // Do not replace the result of a newer calculation.
+            if (!isActive() || day.Calculation > calculation) return;
+
+            day.Calculation = calculation;
             day.Disabled = disabled;
             day.ClassNames = string.Join(" ", classes.Distinct());
         }
 
-        private async Task<bool> IsDayDisabled(DateTimeOffset date)
+        /// <summary>
+        /// Compares local times without the UTC offset, because the offset must not move the limits.
+        /// With the time picker, the user can select a day if the spans permit a time of this day. The picker then moves the end to this time.
+        /// Without the time picker, noon represents the day.
+        /// If the two spans are almost equal, it is possible that no day is in them. Then the user can select the last day in the maximum span.
+        /// </summary>
+        private (bool tooClose, bool tooFar) CheckSpan(DateTime day, DateTime start)
+        {
+            if (day < start.Date) return (false, false);
+
+            if (Picker.TimePicker == true)
+            {
+                var toDay = day - start;
+                // Midnight is not sufficient to make a day available. But if the spans are equal, it can be the only permitted time.
+                var onlyMidnight = toDay == Picker.MaxSpan && Picker.MinSpan != Picker.MaxSpan;
+                return (toDay + TimeSpan.FromDays(1) <= Picker.MinSpan, day > start.Date && (toDay > Picker.MaxSpan || onlyMidnight));
+            }
+
+            var span = day.AddHours(12) - start;
+            var isStartDay = day == start.Date;
+            var tooClose = isStartDay ? Picker.MinSpan >= TimeSpan.FromDays(1) - start.TimeOfDay : span < Picker.MinSpan;
+            var isLastDay = Picker.MinSpan <= Picker.MaxSpan && span + TimeSpan.FromDays(1) > Picker.MaxSpan;
+
+            return (tooClose && !isLastDay, !isStartDay && span > Picker.MaxSpan);
+        }
+
+        internal async Task<bool> IsDayDisabled(DateTimeOffset date)
         {
             if (Picker.DaysEnabledFunction != null)
             {
@@ -225,5 +311,10 @@ namespace BlazorDateRangePicker
         public string ClassNames { get; set; }
         public bool Disabled { get; set; }
         public bool OutOfRange { get; set; }
+
+        /// <summary>
+        /// The number of the calculation that set Disabled and ClassNames.
+        /// </summary>
+        internal int Calculation { get; set; }
     }
 }

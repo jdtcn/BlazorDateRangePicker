@@ -4,9 +4,12 @@
     * license: Licensed under the MIT license. See http://www.opensource.org/licenses/mit-license.php
 *@
 
+@{ ThrowPendingException(); }
 @if (PickerTemplate == null && Inline != true)
 {
-    <input id="@Id" type="text" @attributes="CombinedAttributes" value="@FormattedRange" @oninput="OnTextInput" @onfocusin="Open" @onfocusout="LostFocus" />
+    @* The input keeps the focus when the popup closes. Thus, a click must open the popup again.
+       The attributes of the user replace the attributes before them. This includes onclick. *@
+    <input id="@Id" type="text" aria-haspopup="dialog" aria-controls="@(Render ? ContainerId : null)" @onclick="Open" @attributes="CombinedAttributes" value="@FormattedRange" @oninput="OnTextInput" @onfocusin="Open" @onfocusout="LostFocus" />
 }
 else if (PickerTemplate != null)
 {
@@ -14,20 +17,21 @@ else if (PickerTemplate != null)
 }
 
 @{ RenderFragment picker = 
-@<div class="daterangepicker-visibility-@(Inline == true || Visible ? "visible" : "hidden")">
-    <div id="@ContainerId" class="daterangepicker @RootStyles">
+@<div @key="Inline" class="daterangepicker-visibility-@(Inline == true || Visible ? "visible" : "hidden")">
+    <div id="@ContainerId" class="daterangepicker @RootStyles" role="@(Inline == true ? "group" : "dialog")" aria-labelledby="@(Inline == true ? null : Id)"
+         tabindex="-1" data-anchor="@Id" data-closable="@(Inline != true && CloseOnOutsideClick == true)">
 
         <div class="ranges">
             @if (Ranges != null && Ranges.Any())
             {
-                <ul>
+                <ul role="group">
                     @foreach (var range in Ranges)
                     {
-                        <li class="@(range.Key == ChosenLabel ? "active" : "")" @onclick="@(args => ClickRange(args, range.Key))">@range.Key</li>
+                        <li role="button" tabindex="0" aria-pressed="@(range.Key == ChosenLabel ? "true" : "false")" class="@(range.Key == ChosenLabel ? "active" : "")" @onclick="@(args => ClickRange(args, range.Key))">@range.Key</li>
                     }
                     @if (ShowCustomRangeLabel == true)
                     {
-                        <li class="@(CustomRangeLabel == ChosenLabel ? "active" : "")" @onclick="@(args => ClickRange(args, CustomRangeLabel))">@CustomRangeLabel</li>
+                        <li role="button" tabindex="0" aria-pressed="@(CustomRangeLabel == ChosenLabel ? "true" : "false")" class="@(CustomRangeLabel == ChosenLabel ? "active" : "")" @onclick="@(args => ClickRange(args, CustomRangeLabel))">@CustomRangeLabel</li>
                     }
                 </ul>
             }
@@ -92,12 +96,9 @@ else if (PickerTemplate != null)
 
 @if(Render == true) 
 {
+    RenderInContainer(picker);
     @if(Container == null)
     {
         @picker
-    }
-    else
-    {
-        Container.SetContent(picker);
     }
 }
