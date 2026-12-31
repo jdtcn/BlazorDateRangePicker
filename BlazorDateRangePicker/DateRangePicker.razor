@@ -7,8 +7,8 @@
 @{ ThrowPendingException(); }
 @if (PickerTemplate == null && Inline != true)
 {
-    @* The input stays focused when the popup closes, a click opens it again.
-       Attributes of the user win over the ones placed before them, their own onclick too. *@
+    @* The input keeps the focus when the popup closes. Thus, a click must open the popup again.
+       The attributes of the user replace the attributes before them. This includes onclick. *@
     <input id="@Id" type="text" aria-haspopup="dialog" aria-controls="@(Render ? ContainerId : null)" @onclick="Open" @attributes="CombinedAttributes" value="@FormattedRange" @oninput="OnTextInput" @onfocusin="Open" @onfocusout="LostFocus" />
 }
 else if (PickerTemplate != null)

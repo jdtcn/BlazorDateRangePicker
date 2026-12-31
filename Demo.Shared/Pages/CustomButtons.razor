@@ -7,9 +7,8 @@
 </div>
 
 <p>
-    Override
-    <code class="language-plaintext highlighter-rouge">ButtonsTemplate</code>
-    template if you want to add additional buttons.
+    To add more buttons, set
+    <code class="language-plaintext highlighter-rouge">ButtonsTemplate</code>.
 </p>
 
 <Example Text="@ExampleText">
@@ -45,9 +44,9 @@
     {
         StartDate = null;
         EndDate = null;
-        // Close the picker
+        // Close the picker.
         await Picker.Close();
-        // Fire OnRangeSelectEvent
+        // Raise the OnRangeSelect event.
         await Picker.OnRangeSelect.InvokeAsync(new DateRange());
     }
 
@@ -80,9 +79,9 @@
         "    {\n" +
         "        StartDate = null;\n" +
         "        EndDate = null;\n" +
-        "        // Close the picker\n" +
+        "        // Close the picker.\n" +
         "        await Picker.Close();\n" +
-        "        // Fire OnRangeSelectEvent\n" +
+        "        // Raise the OnRangeSelect event.\n" +
         "        await Picker.OnRangeSelect.InvokeAsync(new DateRange());\n" +
         "    }\n" +
         "}";

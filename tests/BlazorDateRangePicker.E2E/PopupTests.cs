@@ -1,6 +1,6 @@
 namespace BlazorDateRangePicker.E2E;
 
-/// <summary>Behaviour that depends on the browser layout and the JavaScript module.</summary>
+/// <summary>Tests for the behavior that depends on the browser layout and the script.</summary>
 public class PopupTests(E2EFixture fixture) : E2ETest(fixture)
 {
     private const float Gap = 7;
@@ -25,7 +25,7 @@ public class PopupTests(E2EFixture fixture) : E2ETest(fixture)
         await Open("range?keepopen=true");
 
         await Page.Locator("#outside").ClickAsync();
-        // A later round trip to the server proves that the outside click has been processed
+        // Send one more event to the server. After its result, the server has also processed the outside click.
         await Day(12).ClickAsync();
         await Expect(Apply).ToBeDisabledAsync();
 
@@ -194,7 +194,7 @@ public class PopupTests(E2EFixture fixture) : E2ETest(fixture)
         await PopupIsStillOpen();
     }
 
-    // A round trip to the server proves that an outside click would have been processed
+    // Sends one more event to the server. After its result, a possible outside click is also processed.
     private async Task PopupIsStillOpen()
     {
         await Day(12).EvaluateAsync("day => day.click()");
@@ -245,7 +245,7 @@ public class PopupTests(E2EFixture fixture) : E2ETest(fixture)
         if (above) Near(input.Y - Gap, popup.Y + popup.Height);
         else Near(input.Y + input.Height + Gap, popup.Y);
 
-        // The arrow points to the input, also after Blazor has changed the classes
+        // The arrow must point to the input. This must stay correct after Blazor changes the CSS classes.
         await Page.Locator(".left th.prev").ClickAsync();
         await Expect(Page.Locator(".left .month")).ToContainTextAsync("April");
         Assert.Equal(above ? "0px 7px" : "7px 0px", await Popup.EvaluateAsync<string>("""
@@ -304,7 +304,7 @@ public class PopupTests(E2EFixture fixture) : E2ETest(fixture)
     [Fact]
     public async Task Scrollbar_does_not_shift_the_popup()
     {
-        // Other browsers hide the scrollbar or draw it over the page
+        // The other browsers hide the scrollbar or show it on top of the page.
         Assert.SkipUnless(Fixture.Browser.BrowserType.Name == BrowserType.Chromium, "Chromium only");
 
         await using var browser = await Fixture.Browser.BrowserType.LaunchAsync(new() { IgnoreDefaultArgs = ["--hide-scrollbars"] });

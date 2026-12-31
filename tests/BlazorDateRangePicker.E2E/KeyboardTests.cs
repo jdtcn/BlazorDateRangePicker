@@ -1,6 +1,6 @@
 namespace BlazorDateRangePicker.E2E;
 
-/// <summary>Keyboard, focus and what assistive technologies see.</summary>
+/// <summary>Tests for the keyboard, the focus and the accessibility tree.</summary>
 public class KeyboardTests(E2EFixture fixture) : E2ETest(fixture)
 {
     private ILocator Focused => Page.Locator("*:focus");
@@ -9,7 +9,8 @@ public class KeyboardTests(E2EFixture fixture) : E2ETest(fixture)
 
     private Task FocusIsOn(string date) => Expect(Focused).ToHaveAttributeAsync("data-date", date);
 
-    // The focus returns to the input, which opens the popup when it is focused by the user
+    // The focus goes back to the input, and usually the input opens the popup when it gets the focus.
+    // Make sure that this does not occur here.
     private async Task PopupStaysClosed()
     {
         await Expect(Popup).ToBeHiddenAsync();
@@ -125,7 +126,7 @@ public class KeyboardTests(E2EFixture fixture) : E2ETest(fixture)
         await Expect(Input).ToBeFocusedAsync();
         await Expect(Input).ToHaveValueAsync("5/10/2024 - 5/20/2024");
 
-        // An outer dialog gets the key only when the popup is closed
+        // The page gets the Escape key only when the popup is closed.
         Assert.Equal(0, await Page.EvaluateAsync<int>("escapes"));
         await Press("Escape");
         Assert.Equal(1, await Page.EvaluateAsync<int>("escapes"));
@@ -137,7 +138,7 @@ public class KeyboardTests(E2EFixture fixture) : E2ETest(fixture)
     [Fact]
     public async Task Tab_out_closes_the_popup()
     {
-        Assert.SkipWhen(Fixture.Browser.BrowserType.Name == BrowserType.Webkit, "Tab skips buttons there");
+        Assert.SkipWhen(Fixture.Browser.BrowserType.Name == BrowserType.Webkit, "In WebKit, the Tab key does not stop on buttons");
         await Open("range");
 
         await Apply.FocusAsync();
@@ -162,7 +163,7 @@ public class KeyboardTests(E2EFixture fixture) : E2ETest(fixture)
         await Press("Home");
         await Press("ArrowLeft");
         await FocusIsOn("2024-05-04");
-        // There is no way to April
+        // MinDate prevents a change to April.
         await Press("PageUp");
         await FocusIsOn("2024-05-04");
 
@@ -209,7 +210,7 @@ public class KeyboardTests(E2EFixture fixture) : E2ETest(fixture)
     [Fact]
     public async Task Inline_picker_has_the_keyboard()
     {
-        // The script is loaded after the first render
+        // The picker loads the script after the first render.
         var script = Page.WaitForResponseAsync("**/clickAndPositionHandler*");
         await GoTo("inline");
         await script;

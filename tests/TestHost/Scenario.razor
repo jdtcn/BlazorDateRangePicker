@@ -1,7 +1,7 @@
 @page "/{Name}"
 @rendermode @(new InteractiveServerRenderMode(prerender: false))
 
-@* One page per scenario. Dates are fixed so that the tests do not depend on the current day. *@
+@* Each scenario has its own page. The dates are constants. Thus, the tests do not depend on the current day. *@
 
 <h1 id="outside">@Name</h1>
 <p>Start: <span id="start">@Format(Start)</span></p>
@@ -157,7 +157,7 @@
 
     protected override void OnAfterRender(bool firstRender)
     {
-        // The container reference is only available after the first render
+        // The reference to the container is available only after the first render.
         if (firstRender) StateHasChanged();
     }
 }

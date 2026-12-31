@@ -11,14 +11,14 @@
     <code class="language-plaintext highlighter-rouge">ApplyLabel</code>,
     <code class="language-plaintext highlighter-rouge">CancelLabel</code> and
     <code class="language-plaintext highlighter-rouge">CustomRangeLabel</code>
-    to change picker labels. Alternatively one can use custom
+    to change the labels of the picker. As an alternative, use a custom
     <code class="language-plaintext highlighter-rouge">ButtonsTemplate</code>.
 </p>
 
 <p>
-    Use
+    The default culture is CurrentCulture. To use a different culture, set the
     <code class="language-plaintext highlighter-rouge">Culture</code>
-    property to set picker culture other than CurrentUICulture.
+    property.
 </p>
 
 <Example Text="@ExampleText">
@@ -28,7 +28,7 @@
                      CustomRangeLabel="Ma gamme personnalisée" />
 </Example>
 
-<p>It's convenient to set these properties application-wide in one place:</p>
+<p>You can set these properties for all pickers in one location:</p>
 
 <Example Text="@ExampleConfig" />
 

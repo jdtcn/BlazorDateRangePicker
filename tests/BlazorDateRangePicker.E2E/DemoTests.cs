@@ -1,6 +1,6 @@
 namespace BlazorDateRangePicker.E2E;
 
-/// <summary>Every demo page has to open its picker without errors in the browser console.</summary>
+/// <summary>Makes sure that the pickers of each demo page open without errors in the browser console.</summary>
 public abstract class DemoTests(E2EFixture fixture) : E2ETest(fixture)
 {
     public static TheoryData<string> Pages =>
@@ -22,7 +22,7 @@ public abstract class DemoTests(E2EFixture fixture) : E2ETest(fixture)
         var visible = Page.Locator(".daterangepicker-visibility-visible > .daterangepicker");
         if (path == "customInput")
         {
-            // Exact: the source code shown on the page contains the same text
+            // Use an exact match, because the source code on the page contains the same text.
             await Page.GetByText("Select dates...", new() { Exact = true }).ClickAsync();
         }
         else if (path != "inline")
@@ -30,7 +30,7 @@ public abstract class DemoTests(E2EFixture fixture) : E2ETest(fixture)
             var inputs = await Page.Locator("input.form-control").AllAsync();
             Assert.NotEmpty(inputs);
             foreach (var input in inputs) await input.FocusAsync();
-            // Focus does not close the pickers opened before
+            // FocusAsync does not close the pickers that are already open.
             await Expect(visible).ToHaveCountAsync(inputs.Count);
         }
         await Expect(visible.First).ToBeVisibleAsync();

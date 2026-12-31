@@ -5,7 +5,7 @@
 *@
 
 @using System.Globalization
-@* The grid is the tbody: the first header row holds the month buttons, which do not belong to a grid *@
+@* The grid is the tbody. The first header row contains the month buttons, and they are not a part of the grid. *@
 <table class="table-condensed" role="presentation">
     <thead>
         <tr>
@@ -100,7 +100,7 @@
                     if (dt.Hover == null) dt.Hover = () => Picker.Observe(OnMouseOverDate(dt.Day));
                     if (dt.Click == null) dt.Click = () => Picker.Observe(ClickDate(dt));
 
-                    @* A label would hide the content of DayTemplate from screen readers *@
+                    @* A label hides the content of DayTemplate from screen readers. *@
                     <td class="@(Picker.Loading ? "disabled" : dt.ClassNames)"
                         role="gridcell"
                         tabindex="@(dt == tabStop ? "0" : "-1")"

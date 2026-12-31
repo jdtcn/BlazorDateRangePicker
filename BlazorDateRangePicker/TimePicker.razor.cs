@@ -39,7 +39,7 @@ namespace BlazorDateRangePicker
             if (Picker.TimeEnabledFunction != null)
             {
                 var timeEnabled = await Picker.TimeEnabledFunction(Day);
-                // The day has changed while the function was running
+                // The day changed before the function returned the result.
                 if (version != _version) return;
 
                 CustomHoursRange = timeEnabled?.Hours;
@@ -91,8 +91,9 @@ namespace BlazorDateRangePicker
         }
 
         /// <summary>
-        /// The current minute may not match the increment (23:59 at the end of the day), a select cannot show a missing option.
-        /// It is not added to the result of a user function, it may be forbidden there.
+        /// Some minutes do not match the increment, for example 23:59 at the end of the day.
+        /// A select box cannot show a value that is not in its options. Thus, the current minute is always an option.
+        /// This rule does not apply to the result of a user function, because the function can disable this minute.
         /// </summary>
         private bool IsMinuteShown(int minute) =>
             minute % Math.Max(1, Picker.TimePickerIncrement ?? 1) == 0
@@ -105,7 +106,7 @@ namespace BlazorDateRangePicker
         {
             Time = TimeSpan.FromHours(h ?? Time.Hours)
                  + TimeSpan.FromMinutes(m ?? Minute)
-                 // Hidden seconds must not get into the result
+                 // If the seconds are hidden, the result must not include them.
                  + TimeSpan.FromSeconds(Picker.TimePickerSeconds == true ? s ?? Second : 0);
 
             Picker.Observe(TimeChanged.InvokeAsync(Time));

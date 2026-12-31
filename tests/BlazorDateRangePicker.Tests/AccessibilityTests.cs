@@ -2,7 +2,7 @@ using Microsoft.JSInterop;
 
 namespace BlazorDateRangePicker.Tests;
 
-/// <summary>Roles, names and states. The keys are handled by the script, see the E2E tests.</summary>
+/// <summary>Tests for ARIA roles, names and states. The script processes the keys, and the E2E tests include them.</summary>
 public class AccessibilityTests : PickerTestBase
 {
     [Fact]

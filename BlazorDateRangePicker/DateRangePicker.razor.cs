@@ -29,12 +29,12 @@ namespace BlazorDateRangePicker
         protected IServiceProvider ServiceProvider { get; set; }
 
         /// <summary>
-        /// Guid for container id used for JSInterop 
+        /// The id of the popup element. The script uses it.
         /// </summary>
         public string ContainerId { get; set; } = Guid.NewGuid().ToString();
 
         /// <summary>
-        /// Id for input field used for JSInterop 
+        /// The id of the input. The script uses it.
         /// </summary>
         [Parameter]
         public string Id { get; set; } = Guid.NewGuid().ToString();
@@ -43,7 +43,7 @@ namespace BlazorDateRangePicker
         public delegate (bool startDateParsed, bool endDateParsed) DateParsingDelegate(string value, out DateTimeOffset startDate, out DateTimeOffset endDate);
 
         /// <summary>
-        /// Attach a named properties config object to this instance of datepicker
+        /// The name of the config that this picker uses.
         /// </summary>
         [Parameter]
         public string Config { get; set; }
@@ -77,31 +77,31 @@ namespace BlazorDateRangePicker
         }
 
         /// <summary>
-        /// Picker positioning container
+        /// The component that renders the popup in a different part of the page.
         /// </summary>
         [Parameter]
         public PickerContainer Container { get; set; }
 
         /// <summary>
-        /// Custom picker input template
+        /// The template that replaces the input.
         /// </summary>
         [Parameter]
         public RenderFragment<DateRangePicker> PickerTemplate { get; set; }
 
         /// <summary>
-        /// Custom picker buttons template
+        /// The template that replaces the buttons.
         /// </summary>
         [Parameter]
         public RenderFragment<DateRangePicker> ButtonsTemplate { get; set; }
 
         /// <summary>
-        /// Custom picker input template
+        /// The template for the content of a day cell.
         /// </summary>
         [Parameter]
         public RenderFragment<CalendarItem> DayTemplate { get; set; }
 
         /// <summary>
-        /// Picker popup visibility. Use Open() instead.
+        /// Shows if the popup is visible. To open the popup, use Open().
         /// </summary>
         [Parameter]
         public bool Visible { get; set; }
@@ -117,53 +117,56 @@ namespace BlazorDateRangePicker
         public EventCallback<DateTimeOffset?> EndDateChanged { set; get; }
         
         /// <summary>
-        /// Triggered when the apply button is clicked, or when a predefined range is clicked
+        /// Occurs when the picker applies a new range, for example after a click on the apply button or on a predefined range.
         /// </summary>
         [Parameter]
         public EventCallback<DateRange> OnRangeSelect { get; set; }
 
         /// <summary>
-        /// Triggered when the picker reset by user
+        /// Occurs when the user clears the dates.
         /// </summary>
         [Parameter]
         public EventCallback OnReset { get; set; }
 
-        /// <summary>An event that is invoked when the DatePicker is opened.</summary>
+        /// <summary>Occurs when the picker opens.</summary>
         [Parameter]
         public EventCallback OnOpened { get; set; }
 
-        /// <summary>An event that is invoked when the DatePicker is closed.</summary>
+        /// <summary>Occurs when the picker closes.</summary>
         [Parameter]
         public EventCallback OnClosed { get; set; }
 
-        /// <summary>An event that is invoked on backdrop click (false) or cancel button click (true).</summary>
+        /// <summary>Occurs when the user cancels the selection. The value is true for the cancel button and false for a click outside the picker.</summary>
         [Parameter]
         public EventCallback<bool> OnCancel { get; set; }
 
-        /// <summary>An event that is invoked when left or right calendar's month changed.</summary>
+        /// <summary>Occurs when the month of the left or right calendar changes.</summary>
         [Parameter]
         public EventCallback OnMonthChanged { get; set; }
 
-        /// <summary>An event that is invoked when left or right calendar's month changed.</summary>
+        /// <summary>
+        /// Occurs when the month of the left or right calendar changes. The picker shows the loading state until the handler completes.
+        /// The picker cancels the token when the month changes again.
+        /// </summary>
         [Parameter]
         public EventCallback<CancellationToken> OnMonthChangedAsync { get; set; }
 
-        /// <summary>An event that is invoked when StartDate is selected</summary>
+        /// <summary>Occurs when the user selects the start date.</summary>
         [Parameter]
         public EventCallback<DateTimeOffset> OnSelectionStart { get; set; }
 
-        /// <summary>An event that is invoked when EndDate is selected but before apply button is clicked</summary>
+        /// <summary>Occurs when the user selects the end date, before the picker applies the range.</summary>
         [Parameter]
         public EventCallback<DateTimeOffset> OnSelectionEnd { get; set; }
 
         /// <summary>
-        /// An event that is invoked when the StartDate is changed when TimePicker is enabled
+        /// Occurs when the start time changes in the time picker.
         /// </summary>
         [Parameter]
         public EventCallback<TimeSpan> OnStartTimeChanged { set; get; }
 
         /// <summary>
-        /// An event that is invoked when the EndDate is changed when TimePicker is enabled
+        /// Occurs when the end time changes in the time picker.
         /// </summary>
         [Parameter]
         public EventCallback<TimeSpan> OnEndTimeChanged { set; get; }
@@ -185,7 +188,7 @@ namespace BlazorDateRangePicker
 
         private Task<IJSObjectReference> _module;
 
-        // The informational version also differs between prereleases of the same version
+        // The informational version is different for each prerelease of a version. The assembly version is not.
         private static readonly string ImportPath = "./_content/BlazorDateRangePicker/clickAndPositionHandler.js?v=" +
             Uri.EscapeDataString(
                 typeof(DateRangePicker).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
@@ -195,7 +198,7 @@ namespace BlazorDateRangePicker
         {
             get
             {
-                // Try again after a network failure
+                // Load the script again after a network failure.
                 if (_module is { IsCompleted: true, IsCompletedSuccessfully: false }) _module = null;
                 return _module ??= JSRuntime.InvokeAsync<IJSObjectReference>("import", ImportPath).AsTask();
             }
@@ -216,8 +219,8 @@ namespace BlazorDateRangePicker
             _defaultShowOnlyOneCalendar = _config.ShowOnlyOneCalendar ?? (SingleDatePicker == true ? true : null);
             ApplyDefaults();
 
-            // Dates from the config do not pass through SetParametersAsync.
-            // Their time is used when it is specified, midnight means a date without time.
+            // SetParametersAsync does not process the dates from the config.
+            // If the time of such a date is midnight, the date has no time. Then use the default time.
             TStartDate ??= StartDate = AddDefaultTime(StartDate, InitialStartTime ?? TimeSpan.Zero);
             TEndDate ??= EndDate = AddDefaultTime(EndDate, InitialEndTime ?? EndOfDay);
             if (TStartDate.HasValue) TStartDate = ToLocal(TStartDate.Value.DateTime);
@@ -233,7 +236,7 @@ namespace BlazorDateRangePicker
 
             if (Prerender == true)
             {
-                // The first render already shows the right months, see AdjustCalendars
+                // Show the correct months in the first render. See also AdjustCalendars.
                 var (left, right) = MonthsOfSelection();
                 LeftCalendar.SetMonth(left);
                 RightCalendar.SetMonth(right);
@@ -246,15 +249,15 @@ namespace BlazorDateRangePicker
         private bool? _defaultAutoApply;
         private bool? _defaultShowOnlyOneCalendar;
 
-        // Culture the format, clock and first day were taken from, and which of them were
+        // The last applied culture. The flags show which values come from it: the date format, the clock and the first day of the week.
         private CultureInfo _appliedCulture;
         private bool _cultureFormat;
         private bool _cultureClock;
         private bool _cultureFirstDay;
 
         /// <summary>
-        /// A parent that passes null sets the property to null on every render, not only on the first one.
-        /// Dates, limits, ranges and functions are not listed here: null is a value for them.
+        /// Replaces null with the default value. If a parent passes null, it sets the property to null on each render.
+        /// This method does not change dates, limits, ranges and most functions, because null is a correct value for them.
         /// </summary>
         private void ApplyDefaults()
         {
@@ -318,8 +321,8 @@ namespace BlazorDateRangePicker
         }
 
         /// <summary>
-        /// "h" is the hour of a 12-hour clock, quoted and escaped characters are plain text.
-        /// The position or presence of AM/PM says nothing: ko-KR has it first, my-MM has it with a 24-hour clock.
+        /// In a time pattern, "h" is the hour of a 12-hour clock. Quoted and escaped characters are plain text.
+        /// Do not use AM/PM to find the type of the clock. In ko-KR, AM/PM is at the start of the pattern. In my-MM, it occurs with a 24-hour clock.
         /// </summary>
         private static bool Uses12HourClock(CultureInfo culture) =>
             Regex.Replace(culture.DateTimeFormat.LongTimePattern, @"'[^']*'|""[^""]*""|\\.", string.Empty).Contains('h');
@@ -328,7 +331,8 @@ namespace BlazorDateRangePicker
             date?.TimeOfDay == TimeSpan.Zero ? ToLocal(date.Value.Date.Add(time)) : date;
 
         /// <summary>
-        /// The first and the last supported days may not exist in the local time zone, they get the zero offset
+        /// Adds the local offset to the date. In some time zones, this is not possible for the first or the last supported day.
+        /// Then the offset is zero.
         /// </summary>
         private static DateTimeOffset ToLocal(DateTime date)
         {
@@ -343,7 +347,7 @@ namespace BlazorDateRangePicker
         }
 
         /// <summary>
-        /// Shows the time of the selected dates in the time pickers
+        /// Shows the time of the selected dates in the time pickers.
         /// </summary>
         private void SyncTimes()
         {
@@ -353,17 +357,17 @@ namespace BlazorDateRangePicker
 
         protected override async Task OnAfterRenderAsync(bool firstRender)
         {
-            // The keyboard does not wait for user functions that load a month
+            // Start this first. The keyboard must not wait for user functions that load a month.
             var keyboard = firstRender && Inline == true ? AddKeyboard() : Task.CompletedTask;
             if (firstRender && Prerender == true) await AdjustCalendars();
             await keyboard;
 
-            // Here and not in Close(): the events must not wait for the browser, and the parent can hide the popup too
+            // Do not move this call to Close(). The events must not wait for the browser. Also, the parent can hide the popup without Close().
             if (_listening && !Visible && _opening == null && Inline != true) await RemoveListeners();
         }
 
         /// <summary>
-        /// An inline picker works without the script, only the keys do not
+        /// Adds the keyboard to an inline picker. Without the script, the picker operates, but the keyboard does not.
         /// </summary>
         private async Task AddKeyboard()
         {
@@ -399,19 +403,19 @@ namespace BlazorDateRangePicker
                 }
             }
 
-            // Before the initialization the dates and times are set by OnInitialized
+            // Before the initialization, _config is null. Then OnInitialized sets the dates and times.
             if (_config != null)
             {
                 if (TStartDate.HasValue && TStartDate != previousStart) StartTime = TStartDate.Value.TimeOfDay;
                 if (TEndDate.HasValue && TEndDate != previousEnd) EndTime = TEndDate.Value.TimeOfDay;
             }
 
-            // Values passed by the parent do not follow the culture
+            // If the parent passes a value, the culture does not change it.
             if (parameters.TryGetValue(nameof(DateFormat), out string _)) _cultureFormat = false;
             if (parameters.TryGetValue(nameof(TimePicker24Hour), out bool? _)) _cultureClock = false;
             if (parameters.TryGetValue(nameof(FirstDayOfWeek), out DayOfWeek? _)) _cultureFirstDay = false;
 
-            // The popup is opened and closed without the parent, the same value again is not a request to do it
+            // The popup can open and close without the parent. If the parent passes the same value again, keep the current state.
             _keptVisible = null;
             if (parameters.TryGetValue(nameof(Visible), out bool visible))
             {
@@ -439,13 +443,13 @@ namespace BlazorDateRangePicker
         private int _recalculation;
 
         /// <summary>
-        /// Updates both calendars. If called again while user functions are running, only the latest call completes.
+        /// Updates the two calendars. A new call stops the calculation of the previous call.
         /// </summary>
         private async Task RecalculateAsync()
         {
             var current = ++_recalculation;
 
-            // Both calendars must be ready to render before the first await
+            // Blazor can render at the first await. Prepare the two calendars before it.
             LeftCalendar.Layout();
             RightCalendar.Layout();
 
@@ -507,7 +511,7 @@ namespace BlazorDateRangePicker
             }
         }
 
-        // Number of the latest text, an answer about an older one must not be applied
+        // The number of the latest text. The picker must not apply a result for an older text.
         private int _inputVersion;
 
         public virtual async Task OnTextInput(ChangeEventArgs e)
@@ -534,7 +538,7 @@ namespace BlazorDateRangePicker
             if (await IsTypedDayDisabled(startDate) || await IsTypedDayDisabled(endDate)) return;
             if (version != _inputVersion) return;
 
-            // A custom parser has no way to tell midnight from a date without time
+            // The result of a custom parser is the same for midnight and for a date without a time.
             if (CustomParseFunction != null || !FormatHasTime)
             {
                 if (startDate.TimeOfDay == TimeSpan.Zero) startDate = SafeSetStartTime(startDate);
@@ -549,9 +553,9 @@ namespace BlazorDateRangePicker
         }
 
         /// <summary>
-        /// Moves the typed dates into the limits, false if it is not possible.
-        /// MinDate and MaxDate limit days, spans are exact to the time. Wall clock values are compared:
-        /// the length of a span must not depend on a clock change in between.
+        /// Moves the typed dates into the limits. Returns false if this is not possible.
+        /// MinDate and MaxDate are limits for days, but MinSpan and MaxSpan also include the time.
+        /// The method compares local times without the offset. Thus, a change to or from summer time does not change the length of a span.
         /// </summary>
         private bool ApplyLimits(ref DateTimeOffset startDate, ref DateTimeOffset endDate)
         {
@@ -588,7 +592,7 @@ namespace BlazorDateRangePicker
             span < DateTime.MaxValue - date ? date + span : DateTime.MaxValue;
 
         /// <summary>
-        /// User functions get the same value as for a calendar cell, noon with the zero offset
+        /// Calls the user function with the same value as for a calendar cell: noon with a zero offset.
         /// </summary>
         private Task<bool> IsTypedDayDisabled(DateTimeOffset date) =>
             LeftCalendar.IsDayDisabled(new DateTimeOffset(date.Date.AddHours(12), TimeSpan.Zero));
@@ -608,7 +612,7 @@ namespace BlazorDateRangePicker
             endDate = default;
             if (TryParseDate(value, out startDate)) return (true, false);
 
-            // The date format may contain dashes too, find the one that separates two dates
+            // The date format can also contain dashes. Find the dash between the two dates.
             foreach (var separator in new[] { " - ", "-" })
             {
                 for (var i = value.IndexOf(separator, StringComparison.Ordinal); i >= 0; i = value.IndexOf(separator, i + 1, StringComparison.Ordinal))
@@ -625,7 +629,7 @@ namespace BlazorDateRangePicker
 
         private bool TryParseDate(string value, out DateTimeOffset date) =>
             DateTimeOffset.TryParseExact(value.Trim(), DateFormat, Culture, DateTimeStyles.AssumeLocal, out date)
-            // The first and the last supported days may not exist in the local time zone
+            // In some time zones, the first or the last supported day cannot have the local offset.
             || DateTimeOffset.TryParseExact(value.Trim(), DateFormat, Culture, DateTimeStyles.AssumeUniversal, out date);
 
         public void LostFocus(FocusEventArgs _)
@@ -691,7 +695,7 @@ namespace BlazorDateRangePicker
         }
 
         /// <summary>
-        /// Stays on the same date when the supported dates end
+        /// Adds months to the date. If the result is not a supported date, returns the same date.
         /// </summary>
         private static DateTimeOffset AddMonths(DateTimeOffset date, int months)
         {
@@ -710,7 +714,7 @@ namespace BlazorDateRangePicker
         {
             if (_disposed) return;
 
-            // Before the first await, otherwise an older change that is still running could cancel this one
+            // Do this before the first await. If not, an older change that is in progress can cancel this change.
             var previous = RunningTaskToken;
             var cts = RunningTaskToken = new CancellationTokenSource();
             var token = cts.Token;
@@ -733,7 +737,7 @@ namespace BlazorDateRangePicker
                     await OnMonthChangedAsync.InvokeAsync(token);
                     if (token.IsCancellationRequested) return;
 
-                    // The handler loads the data the day functions work with
+                    // The handler loads the data for the day functions. Thus, call these functions again.
                     await RecalculateAsync();
                 }
             }
@@ -748,8 +752,8 @@ namespace BlazorDateRangePicker
         }
 
         /// <summary>
-        /// Clicks on days and changes of select boxes cannot return a task,
-        /// this method passes their exceptions to the renderer as if they did
+        /// Sends the exceptions of the task to the renderer.
+        /// The delegates of the days and the setters of the select boxes cannot return a task. Without this method, their exceptions are lost.
         /// </summary>
         internal async void Observe(Task task)
         {
@@ -759,13 +763,13 @@ namespace BlazorDateRangePicker
             }
             catch (Exception ex)
             {
-                // Not an error for event handlers of components either
+                // A canceled task is not an error. Blazor uses the same rule for event handlers.
                 if (task.IsCanceled) return;
 
 #if NET8_0_OR_GREATER
                 await DispatchExceptionAsync(ex);
 #else
-                // An exception thrown while rendering reaches ErrorBoundary, wait for the current render to finish
+                // ErrorBoundary catches an exception that occurs in a render. Let the current render finish, then throw in the next one.
                 await Task.Yield();
                 _pendingException = ExceptionDispatchInfo.Capture(ex);
                 await InvokeAsync(StateHasChanged);
@@ -814,7 +818,7 @@ namespace BlazorDateRangePicker
         }
 
         /// <summary>
-        /// On the same day the end time may be before the start time, the end is moved to the start then
+        /// Moves the end to the start if the two dates are the same day and the end time is before the start time.
         /// </summary>
         private void KeepOrder()
         {
@@ -830,14 +834,14 @@ namespace BlazorDateRangePicker
             HoverDate = null;
             if (SingleDatePicker == true || TEndDate.HasValue || TStartDate == null || date.Date < TStartDate.Value.Date)
             {
-                // picking start
+                // The user selects the start date.
                 TEndDate = null;
                 TStartDate = SafeSetStartTime(date);
                 await OnSelectionStart.InvokeAsync(TStartDate.Value);
             }
             else
             {
-                // picking end
+                // The user selects the end date.
                 TEndDate = SafeSetEndTime(date);
                 KeepOrder();
                 await OnSelectionEnd.InvokeAsync(TEndDate.Value);
@@ -883,7 +887,7 @@ namespace BlazorDateRangePicker
         {
             await Close();
 
-            // The parent may render between the events and pass its old dates back
+            // The parent can render between the events and pass its old dates again.
             var (start, end) = (TStartDate, TEndDate);
 
             StartDate = start;
@@ -913,21 +917,21 @@ namespace BlazorDateRangePicker
             await OnCancel.InvokeAsync(e != null);
         }
 
-        // The opening in progress, it takes several calls to the browser
+        // The task that opens the popup now. It makes more than one call to the browser.
         private Task _opening;
         private int _openVersion;
 
-        // The script has listeners for this popup
+        // True if the script has listeners for this popup.
         private bool _listening;
         private bool _disposed;
         private DotNetObjectReference<DateRangePicker> _reference;
 
         /// <summary>
-        /// Show picker popup
+        /// Opens the popup.
         /// </summary>
         public async Task Open()
         {
-            // Visible first: OnOpened handlers may call this method, the opening is not finished for them yet
+            // Check Visible first. An OnOpened handler can call this method while _opening is not null, and then it must not wait for itself.
             if (_disposed || Visible) return;
 
             if (_opening != null)
@@ -948,7 +952,7 @@ namespace BlazorDateRangePicker
         }
 
         /// <summary>
-        /// Close() changes the version, the opening stops then
+        /// Opens the popup. Close() changes the version, and then this method stops.
         /// </summary>
         private async Task OpenAsync(int version)
         {
@@ -959,7 +963,7 @@ namespace BlazorDateRangePicker
 
             SyncTimes();
 
-            // Several ranges may cover the same days, keep the one chosen by the user
+            // More than one range can have the same days. Keep the range that the user selected.
             var selectedLabels = Ranges?
                 .Where(r => r.Value.Start.Date == TStartDate?.Date && r.Value.End.Date == TEndDate?.Date)
                 .Select(r => r.Key)
@@ -979,7 +983,7 @@ namespace BlazorDateRangePicker
                 ChosenLabel = TStartDate.HasValue ? CustomRangeLabel : null;
             }
 
-            // The script measures the popup
+            // Render the popup now, because the script must measure it.
             await InvokeAsync(StateHasChanged);
 
             var module = await Module;
@@ -1005,7 +1009,7 @@ namespace BlazorDateRangePicker
 
             var (left, right) = MonthsOfSelection();
 
-            // The first time always: the handlers of the month change load the initial data
+            // Always do this the first time, because the handlers of the month change load the initial data.
             var needAdjust = !_adjusted || !IsSameMonth(LeftCalendar.Month, left) || !IsSameMonth(RightCalendar.Month, right);
             _adjusted = true;
 
@@ -1018,7 +1022,7 @@ namespace BlazorDateRangePicker
 
         private (DateTimeOffset Left, DateTimeOffset Right) MonthsOfSelection()
         {
-            // Nothing is selected: show today or the nearest month with available dates
+            // If there is no selection, show the current month or the nearest month in the limits.
             DateTimeOffset defaultMonth = DateTime.Today;
             if (defaultMonth.Date > MaxDate?.Date) defaultMonth = MaxDate.Value;
             else if (defaultMonth.Date < MinDate?.Date) defaultMonth = MinDate.Value;
@@ -1034,7 +1038,7 @@ namespace BlazorDateRangePicker
         }
 
         /// <summary>
-        /// Toggle picker popup state
+        /// Opens the popup if it is closed. Closes the popup if it is open.
         /// </summary>
         public async Task Toggle()
         {
@@ -1043,7 +1047,7 @@ namespace BlazorDateRangePicker
         }
 
         /// <summary>
-        /// Close picker popup
+        /// Closes the popup.
         /// </summary>
         public async Task Close()
         {
@@ -1051,7 +1055,7 @@ namespace BlazorDateRangePicker
             _opening = null;
             Visible = false;
 
-            // The popup is hidden without waiting for slow functions, and also if they fail
+            // Hide the popup immediately. Do not wait for slow user functions. Hide the popup also if a function fails.
             var recalculation = RecalculateAsync();
             try
             {
@@ -1067,7 +1071,7 @@ namespace BlazorDateRangePicker
         }
 
         /// <summary>
-        /// JSInvokable callback to handle outside click
+        /// The script calls this method when the user clicks outside the picker.
         /// </summary>
         [JSInvokable]
         public virtual async Task InvokeClickOutside()
@@ -1117,7 +1121,7 @@ namespace BlazorDateRangePicker
 
             _usedContainer?.Clear(this);
 
-            // The renderer calls only DisposeAsync when a component has both, derived pickers may rely on Dispose
+            // If a component has DisposeAsync and Dispose, the renderer calls only DisposeAsync. A derived picker can have its own Dispose.
             if (this is IDisposable derived) derived.Dispose();
 
             try
@@ -1131,7 +1135,7 @@ namespace BlazorDateRangePicker
             }
             catch (Exception ex) when (IsBrowserGone(ex) || ex is JSException or InvalidOperationException)
             {
-                // There is nothing left to clean up: the page is gone or the script has not been loaded
+                // No cleanup is necessary, because the page is closed or the script did not load.
             }
             finally
             {

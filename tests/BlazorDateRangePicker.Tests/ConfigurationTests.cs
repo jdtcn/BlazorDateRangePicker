@@ -88,7 +88,7 @@ public class ConfigurationTests : PickerTestBase
     [Fact]
     public void Config_follows_the_culture_of_the_user()
     {
-        // Registered at startup, used by requests with their own cultures
+        // The application registers the config when it starts. The requests of the users can have different cultures.
         CultureInfo inConfigure = null;
         Services.AddDateRangePicker(c => inConfigure = c.Culture);
         CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("de-DE");
@@ -136,7 +136,7 @@ public class ConfigurationTests : PickerTestBase
         nameof(DateRangePicker.CloseOnOutsideClick), nameof(DateRangePicker.TimePickerIncrement)
     ];
 
-    // A component that wraps the picker passes its own optional parameters, null when they are not set
+    // A component can contain a picker and pass its own optional parameters to it. A parameter without a value is null.
     [Theory]
     [MemberData(nameof(OptionalParameters))]
     public void Null_means_the_default_value_on_every_render(string name)

@@ -6,7 +6,7 @@
     <LangVersion>latest</LangVersion>
     <ImplicitUsings>enable</ImplicitUsings>
     <IsPackable>false</IsPackable>
-    <!-- Calls of a fake script module are not JS interop -->
+    <!-- BL0016 is about JS interop. The tests call only a fake script module. -->
     <NoWarn>$(NoWarn);BL0016</NoWarn>
   </PropertyGroup>
 
@@ -16,7 +16,7 @@
     <PackageReference Include="xunit.v3" Version="4.0.4" />
   </ItemGroup>
 
-  <!-- CodeCoverage brings a vulnerable 10.0.10, newer frameworks have their own copy -->
+  <!-- CodeCoverage uses version 10.0.10, which has a vulnerability. The newer frameworks include their own version. -->
   <ItemGroup Condition="'$(TargetFramework)' == 'net8.0' Or '$(TargetFramework)' == 'net9.0'">
     <PackageReference Include="System.Text.Json" Version="10.0.16" />
   </ItemGroup>

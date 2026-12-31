@@ -8,20 +8,20 @@
     <h3>Time picker</h3>
 </div>
 
-<p>TimePicker 12 Hour</p>
+<p>12-hour clock</p>
 
 <Example Text="@ExampleText1">
     <DateRangePicker Culture="@CultureInfo.GetCultureInfo("en-US")" TimePicker="true" TimePicker24Hour="false"
                      DateFormat="@($"{DateFormat} hh:mm tt")" />
 </Example>
 
-<p>TimePicker 24 Hour</p>
+<p>24-hour clock</p>
 
 <Example Text="@ExampleText2">
     <DateRangePicker TimePicker="true" TimePicker24Hour="true" DateFormat="@($"{DateFormat} HH:mm")" />
 </Example>
 
-<p>TimePicker minutes increment</p>
+<p>Increment of the minutes</p>
 
 <Example Text="@ExampleText3">
     <DateRangePicker TimePicker="true" TimePicker24Hour="true" TimePickerIncrement="15"
@@ -30,14 +30,14 @@
                      DateFormat="@($"{DateFormat} HH:mm")" OnRangeSelect="RoundOnRangeSelect" />
 </Example>
 
-<p>TimePicker with seconds</p>
+<p>Time with seconds</p>
 
 <Example Text="@ExampleText4">
     <DateRangePicker TimePicker="true" TimePicker24Hour="true" TimePickerSeconds="true"
                      DateFormat="@($"{DateFormat} HH:mm:ss")" />
 </Example>
 
-<p>Initial StartTime & EndTime</p>
+<p>Initial start time and end time</p>
 
 <Example Text="@ExampleText5">
     <DateRangePicker TimePicker="true" TimePicker24Hour="true"
@@ -45,7 +45,7 @@
                      DateFormat="@($"{DateFormat} HH:mm")" />
 </Example>
 
-<p>Initial StartTime & EndTime set by StartDate & EndDate</p>
+<p>Initial start time and end time from StartDate and EndDate</p>
 
 <Example Text="@ExampleText6">
     <DateRangePicker TimePicker="true" TimePicker24Hour="true"
@@ -53,14 +53,14 @@
                      DateFormat="@($"{DateFormat} HH:mm")" />
 </Example>
 
-<p>Single picker with time</p>
+<p>Single date with time</p>
 
 <Example Text="@ExampleText7">
     <DateRangePicker SingleDatePicker="true" TimePicker="true" TimePicker24Hour="true"
                      DateFormat="@($"{DateFormat} HH:mm")" />
 </Example>
 
-<p>TimeEnabled function</p>
+<p>TimeEnabledFunction</p>
 
 <Example Text="@ExampleText8">
     <DateRangePicker TimePicker="true" TimePicker24Hour="true" TimeEnabledFunction="TimeEnabledFunction"

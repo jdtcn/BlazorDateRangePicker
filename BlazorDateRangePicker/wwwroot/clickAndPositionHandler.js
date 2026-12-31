@@ -4,9 +4,9 @@
 * @license: Licensed under the MIT license. See http://www.opensource.org/licenses/mit-license.php
 */
 
-// Open pickers by container id. Everything a picker has registered is removed by removeListeners.
+// The open pickers. The key is the id of the container. removeListeners removes all listeners and observers of a picker.
 const pickers = new Map();
-// Vertical margin of the popup in the styles
+// The vertical margin of the popup in the CSS file.
 const gap = 7;
 
 export function addClickOutsideEvent(elementId, parentId, dotnetHelper) {
@@ -17,12 +17,12 @@ export function getPickerPosition(elementId, parentId, drops, opens) {
     const picker = pickers.get(elementId) ?? { id: elementId };
     Object.assign(picker, { parentId, drops, opens });
     if (!document.getElementById(parentId)) {
-        console.warn(`DateRangePicker: there is no element with id "${parentId}". Set id="@context.Id" in the PickerTemplate.`);
+        console.warn(`DateRangePicker: There is no element with the id "${parentId}". Set id="@context.Id" on the root element in PickerTemplate.`);
     }
     place(picker);
 }
 
-// An inline picker has no anchor and no position, but its calendar needs the keyboard
+// An inline picker has no anchor and no position. It uses the script only for the keyboard.
 export function addKeyboard(elementId) {
     listen({ id: elementId });
 }
@@ -35,7 +35,7 @@ export function removeListeners(elementId) {
     picker.resize.disconnect();
     stopWaiting(picker);
 
-    // Closing from the keyboard must not lose the focus
+    // If the user closed the popup with the keyboard, move the focus back to the anchor.
     const container = document.getElementById(elementId);
     const focused = document.activeElement;
     if (picker.keyboard && (focused === document.body || container?.contains(focused))) {
@@ -49,7 +49,7 @@ function listen(picker) {
     if (!container) return;
 
     picker.abort = new AbortController();
-    // Moving the popup can change its width, which must not happen inside the observer callback
+    // A new position can change the width of the popup. This must not occur in the callback of the observer.
     picker.resize = new ResizeObserver(() => requestAnimationFrame(() => {
         if (pickers.get(picker.id) === picker) place(picker);
     }));
@@ -78,7 +78,7 @@ function isVisible(container) {
 
 function close(picker) {
     picker.helper?.invokeMethodAsync('InvokeClickOutside').catch(error => {
-        // The picker can be removed while the call is on its way
+        // Ignore the error if Blazor removed the picker during the call.
         if (document.getElementById(picker.id)) throw error;
     });
 }
@@ -88,13 +88,13 @@ function onClick(picker, e) {
     if (!container) return removeListeners(picker.id);
     if (!document.getElementById(picker.parentId) || !isVisible(container)) return;
 
-    // A press inside that is released outside is a click on a common parent of both
+    // The user can press the button inside the popup and release it outside. Then the target of the click is a common parent.
     const inside = picker.pressedInside || isInside(picker, e);
     picker.pressedInside = false;
     if (!inside) close(picker);
 }
 
-// The path does not change when a Blazor handler has already removed the clicked element
+// Use the path of the event. It stays the same if a Blazor handler already removed the clicked element.
 function isInside(picker, e) {
     return e.composedPath().some(node => node.id === picker.id || node.id === picker.parentId);
 }
@@ -105,20 +105,20 @@ function place(picker) {
     const anchor = document.getElementById(picker.parentId);
     if (!anchor || !picker.drops) return;
 
-    // The width of a fixed element depends on the space left at its current position
+    // The width of a fixed element depends on the space at its current position. Thus, move it to the left side first.
     Object.assign(container.style, { position: 'fixed', left: '0px', right: 'auto' });
     const width = container.offsetWidth;
     const height = container.offsetHeight + gap;
     const rect = anchor.getBoundingClientRect();
-    // Without the scrollbars, as fixed positions are counted
+    // These sizes do not include the scrollbars. Fixed positions do not include them either.
     const { clientWidth, clientHeight } = document.scrollingElement ?? document.documentElement;
 
-    // The other side is used only if the popup fits there, otherwise the page can still be scrolled to it
+    // Use the other side only if there is sufficient space. If not, the user can scroll the page to the popup.
     const fitsBelow = rect.bottom + height <= clientHeight;
     const fitsAbove = rect.top - height >= 0;
     const wantsUp = picker.drops === 'up';
     const flipped = wantsUp ? !fitsAbove && fitsBelow : !fitsBelow && fitsAbove;
-    // Blazor does not know this attribute and keeps it
+    // Blazor does not render this attribute. Thus, Blazor does not remove it.
     container.toggleAttribute('data-flipped', flipped);
 
     let left = 'auto', right = 'auto';
@@ -135,14 +135,15 @@ function place(picker) {
     Object.assign(container.style, { top: top + 'px', left, right });
 }
 
-// One tab stop per calendar: the last focused day
+// Each calendar has one tab stop. It is the day that had the focus last.
 function onFocusIn(e) {
     if (!e.target.matches('[data-date]')) return;
     for (const day of e.target.closest('[data-month]').querySelectorAll('[data-date][tabindex="0"]')) day.tabIndex = -1;
     e.target.tabIndex = 0;
 }
 
-// Only the Tab key closes the popup, otherwise a button of the page that toggles it would open it again
+// Close the popup only after the Tab key. A click on a button also moves the focus.
+// If the button calls Toggle(), it must find the popup open.
 function onFocusOut(picker, e) {
     const tabbed = picker.tab;
     picker.tab = false;
@@ -175,12 +176,12 @@ function onKeyDown(picker, element, e) {
 
     if (handled) {
         e.preventDefault();
-        // An outer dialog must not close together with the popup
+        // If the picker is in a dialog, the dialog must not close together with the popup.
         e.stopPropagation();
     }
 }
 
-// The selected day, or the first range when the calendars are hidden
+// Moves the focus to the selected day. If the calendars are hidden, moves the focus to the first range.
 function focusPopup(container) {
     const target = [...container.querySelectorAll('[data-date][tabindex="0"]'), ...container.querySelectorAll('.ranges li')]
         .find(element => element.getClientRects().length);
@@ -198,11 +199,11 @@ function onDayKey(picker, container, day, key) {
     }[key];
     const months = { PageUp: -1, PageDown: 1 }[key];
     if (days === undefined && !months) return false;
-    // The calendar is already on its way to another month
+    // The calendar did not show the other month yet. Ignore the key.
     if (picker.wait?.day === day) return true;
 
     if (months) {
-        // The same day of the month or the last one
+        // Go to the same day of the other month. If this day does not exist, go to the last day.
         const number = date.getUTCDate();
         date.setUTCMonth(date.getUTCMonth() + months + 1, 0);
         date.setUTCDate(Math.min(number, date.getUTCDate()));
@@ -224,7 +225,7 @@ function onDayKey(picker, container, day, key) {
     };
     if (focusTarget()) return true;
 
-    // The month arrives after a round trip on Blazor Server
+    // On Blazor Server, the new month appears after a call to the server. Wait for it.
     const button = grid.closest('table').querySelector(target < day.dataset.date ? 'th.prev.available' : 'th.next.available');
     if (!button) return true;
     stopWaiting(picker);
@@ -241,7 +242,7 @@ function stopWaiting(picker) {
     picker.wait = null;
 }
 
-// The input opens the popup on focus, so the focus events are hidden from Blazor
+// Moves the focus and hides the focus events from Blazor. If Blazor gets these events, the input opens the popup again.
 function focusWithoutEvents(element) {
     const stop = e => e.stopImmediatePropagation();
     window.addEventListener('focus', stop, true);

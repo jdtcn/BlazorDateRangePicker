@@ -9,17 +9,17 @@ public class AddPropertiesGenerator : IIncrementalGenerator
 {
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
-        // Get all interface declarations named "IConfigurableOptions"
+        // Get all interface declarations with the name "IConfigurableOptions".
         var interfaceDeclarations = context.SyntaxProvider
             .CreateSyntaxProvider(
                 predicate: static (node, _) => IsIConfigurableOptionsInterface(node),
                 transform: static (ctx, _) => GetInterfaceSymbol(ctx))
             .Where(symbol => symbol is not null);
 
-        // Combine with the compilation for context
+        // Combine the interfaces with the compilation.
         var compilationAndInterfaces = context.CompilationProvider.Combine(interfaceDeclarations.Collect());
 
-        // Register source generation
+        // Register the output.
         context.RegisterSourceOutput(compilationAndInterfaces, GenerateSource);
     }
 
@@ -37,7 +37,7 @@ public class AddPropertiesGenerator : IIncrementalGenerator
     {
         var (_, interfaces) = source;
 
-        // Extract the IConfigurableOptions interface symbol
+        // Get the symbol of the IConfigurableOptions interface.
         var configurableOptions = interfaces.FirstOrDefault();
         if (configurableOptions is null) return;
 
@@ -76,11 +76,11 @@ namespace BlazorDateRangePicker
             var typeName = member.Type.ToDisplayString();
             var propertyName = member.Name;
 
-            // The config declares this one itself, its default is not a constant
+            // DateRangePickerConfig.cs declares this property, because its default value is not a constant.
             if (!addParameterAttribute && propertyName == "Culture") continue;
 
             propertiesBuilder.AppendLine();
-            // Add XML documentation if available, without the enclosing <member> element
+            // Add the XML documentation without the <member> element.
             var xmlDocumentation = member.GetDocumentationCommentXml() ?? string.Empty;
             var start = xmlDocumentation.IndexOf('>') + 1;
             var end = xmlDocumentation.LastIndexOf("</member>", System.StringComparison.Ordinal);
@@ -89,7 +89,7 @@ namespace BlazorDateRangePicker
                 var className = addParameterAttribute ? "DateRangePicker" : "DateRangePickerConfig";
                 foreach (var line in xmlDocumentation.Substring(start, end - start).Trim().Split('\n'))
                 {
-                    // The interface is internal, references have to point to the public class
+                    // The interface is internal. Thus, change the references to the public class.
                     var text = line.Trim().Replace("BlazorDateRangePicker.IConfigurableOptions.", $"BlazorDateRangePicker.{className}.");
                     propertiesBuilder.AppendLine($"        /// {text}");
                 }

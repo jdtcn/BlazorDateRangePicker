@@ -13,8 +13,8 @@ namespace BlazorDateRangePicker
         private CultureInfo _culture;
 
         /// <summary>
-        /// Specify the culture to display dates and text in. Default is CultureInfo.CurrentCulture at the time
-        /// a picker is created: the config is shared by all users, their cultures may differ.
+        /// The culture of the dates and the text. The default is the value of CultureInfo.CurrentCulture when the application creates a picker.
+        /// All users share the config, but each user can have a different culture.
         /// </summary>
         public CultureInfo Culture
         {

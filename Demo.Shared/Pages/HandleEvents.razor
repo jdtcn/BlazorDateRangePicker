@@ -17,7 +17,7 @@
     <h3>Subscribe to events</h3>
 </div>
 
-<p>You can get notified when the user interacts with picker by subscribing to events.</p>
+<p>The picker raises events when the user operates it. To get these events, add handlers.</p>
 
 <table>
     <thead>
@@ -31,50 +31,50 @@
         <tr>
             <td><code class="language-plaintext highlighter-rouge">OnRangeSelect</code></td>
             <td>DateRange</td>
-            <td>Triggered when the apply button is clicked, or when a predefined range is clicked.</td>
+            <td>Occurs when the picker applies a new range, for example after a click on the apply button or on a predefined range.</td>
         </tr>
         <tr>
             <td><code class="language-plaintext highlighter-rouge">OnReset</code></td>
             <td>void</td>
-            <td>Triggered when the apply button is clicked, or when a predefined range is clicked.</td>
+            <td>Occurs when the user clears the dates.</td>
         </tr>
         <tr>
             <td><code class="language-plaintext highlighter-rouge">OnOpened</code></td>
             <td>void</td>
-            <td>An event that is invoked when the DatePicker is opened.</td>
+            <td>Occurs when the picker opens.</td>
         </tr>
         <tr>
             <td><code class="language-plaintext highlighter-rouge">OnClosed</code></td>
             <td>void</td>
-            <td>An event that is invoked when the DatePicker is closed.</td>
+            <td>Occurs when the picker closes.</td>
         </tr>
         <tr>
             <td><code class="language-plaintext highlighter-rouge">OnCancel</code></td>
             <td>bool</td>
-            <td>An event that is invoked when user cancels the selection (true if by pressing "Cancel" button, false if by backdrop click).</td>
+            <td>Occurs when the user cancels the selection. The value is true for the cancel button and false for a click outside the picker.</td>
         </tr>
         <tr>
             <td><code class="language-plaintext highlighter-rouge">OnMonthChanged</code></td>
             <td>void</td>
-            <td>An event that is invoked when left or right calendar's month changed.</td>
+            <td>Occurs when the month of the left or right calendar changes.</td>
         </tr>
         <tr>
             <td><code class="language-plaintext highlighter-rouge">OnMonthChangedAsync</code></td>
             <td>Task</td>
             <td>
-                An event that is invoked when left or right calendar's month changed and supports CancellationToken.
-                Use this event handler to prepare the data for CustomDateFunction because it's supports loading indication.
+                Occurs when the month of the left or right calendar changes. The handler gets a CancellationToken.
+                Use this event to prepare the data for CustomDateFunction. The picker shows the loading state until the handler completes.
             </td>
         </tr>
         <tr>
             <td><code class="language-plaintext highlighter-rouge">OnSelectionStart</code></td>
             <td>DateTimeOffset</td>
-            <td>An event that is invoked when StartDate is selected.</td>
+            <td>Occurs when the user selects the start date.</td>
         </tr>
         <tr>
             <td><code class="language-plaintext highlighter-rouge">OnSelectionEnd</code></td>
             <td>DateTimeOffset</td>
-            <td>An event that is invoked when EndDate is selected but before the user clicks apply button.</td>
+            <td>Occurs when the user selects the end date, before the picker applies the range.</td>
         </tr>
     </tbody>
 </table>

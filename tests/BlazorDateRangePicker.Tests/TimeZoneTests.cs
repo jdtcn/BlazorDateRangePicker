@@ -2,7 +2,7 @@ using System.Reflection;
 
 namespace BlazorDateRangePicker.Tests;
 
-/// <summary>The local time zone belongs to the whole process, no other test may run at the same time.</summary>
+/// <summary>All tests of the process share the local time zone. Thus, these tests must not run at the same time as other tests.</summary>
 [CollectionDefinition(nameof(TimeZoneTests), DisableParallelization = true)]
 public class TimeZoneCollection;
 
@@ -17,7 +17,7 @@ public class TimeZoneTests : PickerTestBase
         TimeZoneInfo.ClearCachedData();
     }
 
-    // .NET has no public way to replace the local zone, on Windows it can only be changed for the whole system
+    // .NET has no public API to replace the local time zone. On Windows, you can change it only for the full system.
     private static void SetLocalOffset(int hours)
     {
         const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance;

@@ -97,7 +97,7 @@
             border-top: 6px solid var(--drp-bg, #fff);
         }
 
-    /* data-flipped is set by the script when the popup only fits on the other side of the input */
+    /* The script sets data-flipped when there is sufficient space only on the other side of the input. */
     .daterangepicker[data-flipped] {
         margin-top: -7px;
     }
@@ -263,7 +263,7 @@
     visibility: visible;
 }
 
-/*  Larger Screen Styling */
+/* Styles for larger screens */
 @media (min-width: 564px) {
     .daterangepicker {
         width: auto;

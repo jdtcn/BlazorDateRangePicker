@@ -82,7 +82,7 @@ namespace BlazorDateRangePicker
         }
 
         /// <summary>
-        /// Counts from the month shown on screen, whatever the UTC offset of the date is
+        /// Counts from the month on the screen. The UTC offset of the date has no effect.
         /// </summary>
         private DateTimeOffset AddMonths(int months) =>
             new DateTimeOffset(CalendarData.Month.DateTime, TimeSpan.Zero).AddMonths(months);
@@ -98,7 +98,7 @@ namespace BlazorDateRangePicker
             || (item.Day.Date > Picker.TStartDate?.Date && item.Day.Date <= Picker.TEndDate?.Date);
 
         /// <summary>
-        /// The day that gets the focus when the calendar is entered with the Tab key
+        /// Returns the day that gets the focus when the user moves into the calendar with the Tab key.
         /// </summary>
         private CalendarItem GetTabStop()
         {
@@ -135,7 +135,7 @@ namespace BlazorDateRangePicker
 
         private Task OnMouseOverDate(DateTimeOffset date)
         {
-            // Only a range that is being selected is highlighted
+            // Highlight the range only while the user selects it.
             if (!Picker.TEndDate.HasValue && Picker.HoverDate != date)
             {
                 return OnHoverDate.InvokeAsync(date);
@@ -151,7 +151,7 @@ namespace BlazorDateRangePicker
         }
 
         /// <summary>
-        /// A row may start on any day and cover two ISO weeks, its Thursday belongs to the week with most of the days
+        /// A row can start on any day and contain days of two ISO weeks. The Thursday is in the week that has the most days of the row.
         /// </summary>
         private static int? GetIsoWeek(List<CalendarItem> row)
         {

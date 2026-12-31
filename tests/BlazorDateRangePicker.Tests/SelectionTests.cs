@@ -120,7 +120,7 @@ public class SelectionTests : PickerTestBase
         Assert.False(IsOpen(cut));
     }
 
-    // EndDate is empty: only StartDate is bound, or both are and nothing is selected yet
+    // EndDate is null if the parent binds only StartDate, or if there is no selection.
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -158,7 +158,7 @@ public class SelectionTests : PickerTestBase
         DateRange selected = null;
         IRenderedComponent<DateRangePicker> cut = null;
         cut = RenderMay(p => p
-            // The parent has not accepted the new start and passes the old one again
+            // The parent does not use the new start date and passes the old start date again.
             .Add(x => x.StartDateChanged, _ => cut.Render(b => b.Add(x => x.StartDate, D(2024, 5, 10))))
             .Add(x => x.OnRangeSelect, v => selected = v));
 
@@ -313,7 +313,7 @@ public class SelectionTests : PickerTestBase
         Assert.Null(cut.Instance.TEndDate);
     }
 
-    // The time of the end date is selected later, a day is available if any time in it may fit
+    // The user selects the time of the end date later. Thus, the limits must not disable a day too early.
     [Theory]
     [InlineData(0, 1, null, 10, 31)]
     [InlineData(18, 1, null, 10, 31)]

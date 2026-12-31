@@ -140,8 +140,8 @@ public class TimePickerTests : PickerTestBase
     }
 
     [Theory]
-    [InlineData(".left", "20", 20, 20)] // start moved after the end: the end follows
-    [InlineData(".right", "7", 9, 9)] // end moved before the start: stays at the start
+    [InlineData(".left", "20", 20, 20)] // The new start is after the end. The end moves to the start.
+    [InlineData(".right", "7", 9, 9)] // The new end is before the start. The end moves to the start.
     public void Range_of_one_day_does_not_end_before_it_starts(string side, string hour, int startHour, int endHour)
     {
         TimeSpan? end = null;
@@ -207,7 +207,7 @@ public class TimePickerTests : PickerTestBase
     [Fact]
     public void Hidden_seconds_are_not_added_to_the_selected_time()
     {
-        // The end of the day, 23:59:59, is the initial value
+        // The initial value is the end of the day, 23:59:59.
         TimeSpan? end = null;
         var cut = RenderMay(p => p.Add(x => x.TimePicker, true).Add(x => x.TimePicker24Hour, true).Add(x => x.OnEndTimeChanged, v => end = v));
         cut.Render(p => p.Add(x => x.EndDate, D(2024, 5, 21).AddTicks(-1)));
@@ -218,7 +218,7 @@ public class TimePickerTests : PickerTestBase
     }
 
     [Theory]
-    [InlineData(15, 5)] // 00, 15, 30, 45 and the current 59
+    [InlineData(15, 5)] // The options are 00, 15, 30, 45 and the current minute, 59.
     [InlineData(0, 60)]
     public void Current_minute_is_shown_with_any_increment(int increment, int options)
     {
@@ -284,7 +284,7 @@ public class TimePickerTests : PickerTestBase
         Assert.Equal(D(2024, 5, 12, 15, 20), cut.Instance.TStartDate);
     }
 
-    // AM/PM comes first in ko-KR and zh-TW, my-MM shows it with a 24-hour clock, "h" is quoted text in fr-CA
+    // In ko-KR and zh-TW, AM/PM is at the start. In my-MM, AM/PM occurs with a 24-hour clock. In fr-CA, "h" is quoted text.
     [Theory]
     [InlineData("en-US", false)]
     [InlineData("de-DE", true)]

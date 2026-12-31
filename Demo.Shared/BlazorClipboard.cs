@@ -7,33 +7,33 @@ using System.Threading.Tasks;
 namespace Demo.Shared
 {
     /// <summary>
-    /// Provides methods to place text on and retrieve text from the system Clipboard.
+    /// Reads text from the system clipboard and writes text to it.
     /// </summary>
     public interface IClipboard
     {
         /// <summary>
-        /// Retrieves text data from the Clipboard.
+        /// Reads the text from the clipboard.
         /// </summary>
         public Task<string?> GetTextAsync(CancellationToken cancellation = default);
 
         /// <summary>
-        /// Retrieves text data from the Clipboard.
+        /// Reads the text from the clipboard.
         /// </summary>
         public string? GetText();
 
         /// <summary>
-        /// Clears the Clipboard and then adds text data to it.
+        /// Replaces the content of the clipboard with the text.
         /// </summary>
         public Task SetTextAsync(string text, CancellationToken cancellation = default);
 
         /// <summary>
-        /// Clears the Clipboard and then adds text data to it.
+        /// Replaces the content of the clipboard with the text.
         /// </summary>
         public void SetText(string text);
     }
 
     /// <summary>
-    /// Construct a new instance.
+    /// Uses the clipboard API of the browser.
     /// </summary>
     public class BlazorClipboard(IJSRuntime jsRuntime) : IClipboard
     {

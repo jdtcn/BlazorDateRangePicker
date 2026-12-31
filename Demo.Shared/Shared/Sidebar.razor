@@ -1,6 +1,6 @@
 ﻿<div class="col-md-3 col-xl-2 bd-sidebar">
 
-    <button class="btn bd-search-docs-toggle d-md-none p-0 mt-3 mb-3 collapsed" type="button" data-toggle="collapse" @onclick="@(_ => Collased = !Collased)"
+    <button class="btn bd-search-docs-toggle d-md-none p-0 mt-3 mb-3 collapsed" type="button" data-toggle="collapse" @onclick="@(_ => Collapsed = !Collapsed)"
             data-target="#bd-docs-nav" aria-controls="bd-docs-nav" aria-expanded="false" aria-label="Toggle docs navigation">
         <svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 30 30" role="img" focusable="false">
             <title>Menu</title>
@@ -8,7 +8,7 @@
         </svg>
     </button>
 
-    <nav class="collapse bd-links @(Collased ? "" : "show")" aria-label="Main navigation">
+    <nav class="collapse bd-links @(Collapsed ? "" : "show")" aria-label="Main navigation">
         <div class="bd-toc-item active">
             <a class="bd-toc-link" href="/">
                 Examples
@@ -29,10 +29,10 @@
                 <NavLink href="/customDay">Custom day layout</NavLink>
                 <NavLink href="/customButtons">Custom buttons layout</NavLink>
                 <NavLink href="/customClickHandler">Custom click handler</NavLink>
-                <NavLink href="/bothSidesSelection">Both sides selection</NavLink>
+                <NavLink href="/bothSidesSelection">Selection in two directions</NavLink>
                 <NavLink href="/form">Form</NavLink>
                 <NavLink href="/time">Time</NavLink>
-                <NavLink href="/container">DOM Container</NavLink>
+                <NavLink href="/container">Popup container</NavLink>
             </ul>
         </div>
     </nav>
@@ -40,5 +40,5 @@
 </div>
 
 @code{
-    private bool Collased { get; set; } = true;
+    private bool Collapsed { get; set; } = true;
 }

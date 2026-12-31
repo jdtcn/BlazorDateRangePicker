@@ -4,7 +4,7 @@ using Microsoft.JSInterop;
 
 namespace BlazorDateRangePicker.Tests;
 
-/// <summary>Opening, closing and removal while the browser or user functions are slow or fail.</summary>
+/// <summary>Opens, closes and removes the picker while the browser or a user function is slow or fails.</summary>
 public class LifecycleTests : PickerTestBase
 {
     private readonly FakeJs _js = new();

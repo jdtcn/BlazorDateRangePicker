@@ -15,7 +15,7 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
-    <!-- Must not be newer than the compiler in the .NET SDK, otherwise the generators are not loaded (CS9057) -->
+    <!-- This version must not be newer than the compiler in the .NET SDK. If it is newer, the compiler does not load the generators (CS9057). -->
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.12.0" />
   </ItemGroup>
 

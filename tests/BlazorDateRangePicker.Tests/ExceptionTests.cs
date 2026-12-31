@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Components.Web;
 
 namespace BlazorDateRangePicker.Tests;
 
-/// <summary>Exceptions of user handlers must reach ErrorBoundary, not disappear.</summary>
+/// <summary>Makes sure that ErrorBoundary catches the exceptions of user handlers.</summary>
 public class ExceptionTests : PickerTestBase
 {
     private IRenderedComponent<ErrorBoundary> RenderInBoundary(Func<Task> handler) => Render<ErrorBoundary>(b => b

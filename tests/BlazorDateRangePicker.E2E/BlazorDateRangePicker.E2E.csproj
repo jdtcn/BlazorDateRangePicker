@@ -16,7 +16,7 @@
   <ItemGroup>
     <ProjectReference Include="..\TestHost\TestHost.csproj" />
     <ProjectReference Include="..\..\Demo.ServerSideApp\Demo.ServerSideApp.csproj" />
-    <!-- Started as a separate process, only has to be built -->
+    <!-- The tests start this application as a separate process. This reference only builds it. -->
     <ProjectReference Include="..\..\Demo.ClientSideApp\Demo.ClientSideApp.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
 

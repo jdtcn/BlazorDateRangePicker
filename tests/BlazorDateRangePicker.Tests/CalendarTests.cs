@@ -88,7 +88,7 @@ public class CalendarTests : PickerTestBase
     [Fact]
     public void Week_numbers_use_culture_rules()
     {
-        // 1 January 2023 is a Sunday: the first week in en-US, week 52 of 2022 in ISO
+        // 1 January 2023 is a Sunday. In en-US it is in week 1, but in ISO it is in week 52 of 2022.
         var cut = Render<DateRangePicker>(p => p
             .Add(x => x.StartDate, D(2023, 1, 10))
             .Add(x => x.EndDate, D(2023, 1, 10))
@@ -114,7 +114,7 @@ public class CalendarTests : PickerTestBase
     [Fact]
     public void ISO_week_is_the_one_with_most_of_the_days_when_the_week_starts_on_Sunday()
     {
-        // The row of 5-11 May: Sunday belongs to week 18, the other days to week 19
+        // In the row with 5-11 May, Sunday is in week 18. The other days are in week 19.
         var cut = RenderMay(p => p.Add(x => x.ShowISOWeekNumbers, true));
 
         Assert.Equal(["18", "19", "20", "21", "22", "23"], Texts(cut, ".left td.week"));
@@ -123,7 +123,7 @@ public class CalendarTests : PickerTestBase
     [Fact]
     public void ISO_week_of_the_last_days_of_December()
     {
-        // 30 December 2024 is a Monday of week 1 of 2025
+        // 30 December 2024 is the Monday of week 1 of 2025.
         var cut = Render<DateRangePicker>(p => p
             .Add(x => x.StartDate, D(2024, 12, 10))
             .Add(x => x.EndDate, D(2024, 12, 10))
@@ -442,7 +442,7 @@ public class CalendarTests : PickerTestBase
     [Fact]
     public void Days_are_recalculated_after_the_month_handler()
     {
-        // A handler without a component, nobody but the picker itself can update the calendar
+        // This handler has no component. Thus, only the picker can update the calendar.
         var enabled = false;
         var picker = RenderMay(p => p
             .Add(x => x.DaysEnabledFunction, _ => enabled)
