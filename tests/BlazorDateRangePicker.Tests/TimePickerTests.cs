@@ -123,6 +123,142 @@ public class TimePickerTests : PickerTestBase
     }
 
     [Fact]
+    public void One_day_can_be_selected_when_the_end_time_is_before_the_start_time()
+    {
+        DateRange selected = null;
+        var cut = Render<DateRangePicker>(p => p
+            .Add(x => x.TimePicker, true)
+            .Add(x => x.StartDate, D(2024, 5, 1, 18))
+            .Add(x => x.EndDate, D(2024, 5, 2, 9))
+            .Add(x => x.OnRangeSelect, v => selected = v));
+
+        ClickDay(cut, 15);
+        ClickDay(cut, 15);
+        Apply(cut);
+
+        Assert.Equal((D(2024, 5, 15, 18), D(2024, 5, 15, 18)), (selected.Start, selected.End));
+    }
+
+    [Theory]
+    [InlineData(".left", "20", 20, 20)] // start moved after the end: the end follows
+    [InlineData(".right", "7", 9, 9)] // end moved before the start: stays at the start
+    public void Range_of_one_day_does_not_end_before_it_starts(string side, string hour, int startHour, int endHour)
+    {
+        TimeSpan? end = null;
+        var cut = Render<DateRangePicker>(p => p
+            .Add(x => x.TimePicker, true)
+            .Add(x => x.TimePicker24Hour, true)
+            .Add(x => x.StartDate, D(2024, 5, 15, 9))
+            .Add(x => x.EndDate, D(2024, 5, 15, 18))
+            .Add(x => x.OnEndTimeChanged, v => end = v));
+
+        cut.Find($"{side} .hourselect").Change(hour);
+
+        Assert.Equal((D(2024, 5, 15, startHour), D(2024, 5, 15, endHour)), (cut.Instance.TStartDate, cut.Instance.TEndDate));
+        Assert.Equal(TimeSpan.FromHours(endHour), end);
+        Assert.Equal(endHour.ToString(), Selected(cut, ".right .hourselect"));
+    }
+
+    [Theory]
+    [InlineData(".left")]
+    [InlineData(".right")]
+    public void Single_date_has_one_time(string side)
+    {
+        DateRange selected = null;
+        var cut = Render<DateRangePicker>(p => p
+            .Add(x => x.SingleDatePicker, true)
+            .Add(x => x.ShowOnlyOneCalendar, false)
+            .Add(x => x.TimePicker, true)
+            .Add(x => x.TimePicker24Hour, true)
+            .Add(x => x.StartDate, D(2024, 5, 10, 9))
+            .Add(x => x.OnRangeSelect, v => selected = v));
+
+        cut.Find($"{side} .hourselect").Change("14");
+        Apply(cut);
+
+        Assert.Equal((D(2024, 5, 10, 14), D(2024, 5, 10, 14)), (selected.Start, selected.End));
+    }
+
+    [Fact]
+    public void Cancel_restores_the_time()
+    {
+        var cut = RenderTime(p => p.Add(x => x.Inline, true));
+        cut.Find(".left .hourselect").Change("14");
+
+        cut.Find(".cancelBtn").Click();
+
+        Assert.Equal("0", Selected(cut, ".left .hourselect"));
+    }
+
+    [Fact]
+    public async Task Initial_time_is_used_when_opened()
+    {
+        var cut = Render<DateRangePicker>(p => p
+            .Add(x => x.TimePicker, true)
+            .Add(x => x.TimePicker24Hour, true)
+            .Add(x => x.InitialStartTime, new TimeSpan(9, 15, 0))
+            .Add(x => x.InitialEndTime, new TimeSpan(18, 45, 0)));
+
+        await Open(cut);
+
+        Assert.Equal(("9", "18"), (Selected(cut, ".left .hourselect"), Selected(cut, ".right .hourselect")));
+    }
+
+    [Fact]
+    public void Hidden_seconds_are_not_added_to_the_selected_time()
+    {
+        // The end of the day, 23:59:59, is the initial value
+        TimeSpan? end = null;
+        var cut = RenderMay(p => p.Add(x => x.TimePicker, true).Add(x => x.TimePicker24Hour, true).Add(x => x.OnEndTimeChanged, v => end = v));
+        cut.Render(p => p.Add(x => x.EndDate, D(2024, 5, 21).AddTicks(-1)));
+
+        cut.Find(".right .hourselect").Change("18");
+
+        Assert.Equal(new TimeSpan(18, 59, 0), end);
+    }
+
+    [Theory]
+    [InlineData(15, 5)] // 00, 15, 30, 45 and the current 59
+    [InlineData(0, 60)]
+    public void Current_minute_is_shown_with_any_increment(int increment, int options)
+    {
+        var cut = Render<DateRangePicker>(p => p.Add(x => x.TimePicker, true).Add(x => x.TimePickerIncrement, increment));
+
+        Assert.Equal("59", Selected(cut, ".right .minuteselect"));
+        Assert.Equal(options, cut.FindAll(".right .minuteselect option").Count);
+    }
+
+    [Fact]
+    public void TimeEnabledFunction_may_limit_hours_only()
+    {
+        var cut = RenderTime(p => p.Add(x => x.TimeEnabledFunction, _ => Task.FromResult(new TimeSettings { Hours = [9, 10] })));
+
+        Assert.Equal(["09", "10"], Texts(cut, ".left .hourselect option"));
+        Assert.Equal(60, cut.FindAll(".left .minuteselect option").Count);
+    }
+
+    [Fact]
+    public async Task Slow_answer_about_a_previous_day_is_ignored()
+    {
+        var answers = new Dictionary<int, TaskCompletionSource<TimeSettings>>();
+        var cut = RenderTime();
+        cut.Render(p => p.Add(x => x.TimeEnabledFunction, day =>
+        {
+            if (day?.Day is not (12 or 15)) return Task.FromResult(new TimeSettings { Hours = [0] });
+            if (!answers.TryGetValue(day.Value.Day, out var answer)) answers[day.Value.Day] = answer = new();
+            return answer.Task;
+        }));
+        ClickDay(cut, 12);
+        ClickDay(cut, 14);
+        ClickDay(cut, 15);
+
+        await cut.InvokeAsync(() => answers[15].SetResult(new() { Hours = [15] }));
+        await cut.InvokeAsync(() => answers[12].SetResult(new() { Hours = [12] }));
+
+        Assert.Equal(["15"], Texts(cut, ".left .hourselect option"));
+    }
+
+    [Fact]
     public void AutoApply_is_turned_off() =>
         Assert.False(RenderTime(p => p.Add(x => x.AutoApply, true)).Instance.AutoApply);
 

@@ -204,8 +204,8 @@ namespace BlazorDateRangePicker
 
             // Dates from the config do not pass through SetParametersAsync.
             // Their time is used when it is specified, midnight means a date without time.
-            TStartDate ??= AddDefaultTime(StartDate, InitialStartTime ?? TimeSpan.Zero);
-            TEndDate ??= AddDefaultTime(EndDate, InitialEndTime ?? EndOfDay);
+            TStartDate ??= StartDate = AddDefaultTime(StartDate, InitialStartTime ?? TimeSpan.Zero);
+            TEndDate ??= EndDate = AddDefaultTime(EndDate, InitialEndTime ?? EndOfDay);
             if (TStartDate.HasValue) TStartDate = ToLocal(TStartDate.Value.DateTime);
             if (TEndDate.HasValue) TEndDate = ToLocal(TEndDate.Value.DateTime);
             if (SingleDatePicker == true) TEndDate = TStartDate;
@@ -444,88 +444,126 @@ namespace BlazorDateRangePicker
             }
         }
 
-        public virtual Task OnTextInput(ChangeEventArgs e)
+        // Number of the latest text, an answer about an older one must not be applied
+        private int _inputVersion;
+
+        public virtual async Task OnTextInput(ChangeEventArgs e)
         {
+            var version = ++_inputVersion;
             EditText = e.Value.ToString();
 
+            var single = SingleDatePicker == true;
             (bool startDateParsed, bool endDateParsed) = ParseFunction(EditText, out DateTimeOffset startDate, out DateTimeOffset endDate);
 
-            if (startDateParsed && startDate < MinDate)
+            if (!startDateParsed || !(single || endDateParsed))
             {
-                startDate = MinDate.Value.Date;
-            }
-
-            var maxDate = MaxDate;
-            if (MaxSpan.HasValue)
-            {
-                var maxLimit = startDate.Add(MaxSpan.Value).AddTicks(-1);
-                if (!maxDate.HasValue || maxLimit < maxDate)
+                if (string.IsNullOrEmpty(EditText) && ResetOnClear == true)
                 {
-                    maxDate = maxLimit;
+                    EditText = null;
+                    await Reset();
                 }
+                return;
             }
 
-            var minDate = MinDate;
-            if (MinSpan.HasValue)
-            {
-                var minLimit = startDate.Add(MinSpan.Value);
-                if (!minDate.HasValue || minLimit > minDate)
-                {
-                    minDate = minLimit;
-                }
-            }
+            if (single) endDate = startDate;
+            if (!ApplyLimits(ref startDate, ref endDate)) return;
 
-            if (endDateParsed)
-            {
-                if (endDate > maxDate) endDate = maxDate.Value.Date;
-                if (endDate < minDate) endDate = minDate.Value.Date;
-            }
+            if (await IsTypedDayDisabled(startDate) || await IsTypedDayDisabled(endDate)) return;
+            if (version != _inputVersion) return;
 
-            if (startDateParsed && SingleDatePicker == true)
-            {
-                if (startDate.TimeOfDay == TimeSpan.Zero) startDate = SafeSetStartTime(startDate);
-
-                TStartDate = startDate;
-                TEndDate = startDate;
-                EditText = null;
-                return ClickApply(null);
-            }
-            else if (startDateParsed && endDateParsed && startDate <= endDate
-                && (!MinDate.HasValue || startDate >= MinDate)
-                && (!MaxDate.HasValue || endDate <= MaxDate))
+            // A custom parser has no way to tell midnight from a date without time
+            if (CustomParseFunction != null || !FormatHasTime)
             {
                 if (startDate.TimeOfDay == TimeSpan.Zero) startDate = SafeSetStartTime(startDate);
                 if (endDate.TimeOfDay == TimeSpan.Zero) endDate = SafeSetEndTime(endDate);
-
-                TStartDate = startDate;
-                TEndDate = endDate;
-                EditText = null;
-                return ClickApply(null);
             }
-            else if (string.IsNullOrEmpty(EditText) && ResetOnClear == true)
+
+            TStartDate = startDate;
+            TEndDate = single ? startDate : endDate;
+            KeepOrder();
+            EditText = null;
+            await ClickApply(null);
+        }
+
+        /// <summary>
+        /// Moves the typed dates into the limits, false if it is not possible.
+        /// MinDate and MaxDate limit days, spans are exact to the time. Wall clock values are compared:
+        /// the length of a span must not depend on a clock change in between.
+        /// </summary>
+        private bool ApplyLimits(ref DateTimeOffset startDate, ref DateTimeOffset endDate)
+        {
+            if (startDate.Date < MinDate?.Date) startDate = ToLocal(MinDate.Value.Date);
+
+            if (SingleDatePicker == true)
             {
-                EditText = null;
-                return Reset();
+                if (startDate.Date > MaxDate?.Date) startDate = ToLocal(MaxDate.Value.Date);
+                endDate = startDate;
+            }
+            else
+            {
+                if (endDate.Date > MaxDate?.Date) endDate = ToLocal(MaxDate.Value.Date);
+
+                if (MaxSpan.HasValue)
+                {
+                    var limit = AddSpan(startDate.DateTime, MaxSpan.Value);
+                    if (endDate.DateTime >= limit && limit != DateTime.MaxValue) endDate = ToLocal(limit.AddTicks(-1).Date);
+                }
+
+                if (MinSpan.HasValue)
+                {
+                    var limit = AddSpan(startDate.DateTime, MinSpan.Value);
+                    if (endDate.DateTime < limit) endDate = ToLocal(limit.Date);
+                }
             }
 
-            return Task.CompletedTask;
+            return startDate.DateTime <= endDate.DateTime
+                && !(startDate.Date < MinDate?.Date)
+                && !(endDate.Date > MaxDate?.Date);
+        }
+
+        private static DateTime AddSpan(DateTime date, TimeSpan span) =>
+            span < DateTime.MaxValue - date ? date + span : DateTime.MaxValue;
+
+        /// <summary>
+        /// User functions get the same value as for a calendar cell, noon with the zero offset
+        /// </summary>
+        private Task<bool> IsTypedDayDisabled(DateTimeOffset date) =>
+            LeftCalendar.IsDayDisabled(new DateTimeOffset(date.Date.AddHours(12), TimeSpan.Zero));
+
+        private bool FormatHasTime
+        {
+            get
+            {
+                var midnight = new DateTime(2000, 1, 1);
+                var other = midnight.Add(new TimeSpan(0, 13, 1, 1, 1));
+                return midnight.ToString(DateFormat, Culture) != other.ToString(DateFormat, Culture);
+            }
         }
 
         private (bool startDateParsed, bool endDateParsed) TryParseDates(string value, out DateTimeOffset startDate, out DateTimeOffset endDate)
         {
-            var dateStrings = value.Split('-').Select(s => s.Trim()).ToList();
-            if (dateStrings.Count != 2)
+            endDate = default;
+            if (TryParseDate(value, out startDate)) return (true, false);
+
+            // The date format may contain dashes too, find the one that separates two dates
+            foreach (var separator in new[] { " - ", "-" })
             {
-                dateStrings = [value, string.Empty];
+                for (var i = value.IndexOf(separator, StringComparison.Ordinal); i >= 0; i = value.IndexOf(separator, i + 1, StringComparison.Ordinal))
+                {
+                    if (TryParseDate(value[..i], out startDate) && TryParseDate(value[(i + separator.Length)..], out endDate))
+                    {
+                        return (true, true);
+                    }
+                }
             }
 
-            var startDateParsed = DateTimeOffset.TryParseExact(dateStrings[0], DateFormat, Culture,
-                System.Globalization.DateTimeStyles.AssumeUniversal, out startDate);
-            var endDateParsed = DateTimeOffset.TryParseExact(dateStrings[1], DateFormat, Culture,
-                System.Globalization.DateTimeStyles.AssumeUniversal, out endDate);
-
-            return (startDateParsed, endDateParsed);
+            return (false, false);
         }
+
+        private bool TryParseDate(string value, out DateTimeOffset date) =>
+            DateTimeOffset.TryParseExact(value.Trim(), DateFormat, Culture, DateTimeStyles.AssumeLocal, out date)
+            // The first and the last supported days may not exist in the local time zone
+            || DateTimeOffset.TryParseExact(value.Trim(), DateFormat, Culture, DateTimeStyles.AssumeUniversal, out date);
 
         public void LostFocus(FocusEventArgs _)
         {
@@ -560,7 +598,7 @@ namespace BlazorDateRangePicker
                 }
 
                 TStartDate = SafeSetStartTime(dates.Start);
-                TEndDate = SafeSetEndTime(dates.End.Date);
+                TEndDate = SafeSetEndTime(dates.End);
 
                 if (AlwaysShowCalendars != true)
                 {
@@ -574,7 +612,7 @@ namespace BlazorDateRangePicker
         {
             var leftMonth = date;
             var rightMonth = LinkedCalendars == true
-                ? date.AddMonths(1)
+                ? AddMonths(date, 1)
                 : (DateTimeOffset?)null;
             return MonthChanged(leftMonth, rightMonth);
         }
@@ -583,10 +621,25 @@ namespace BlazorDateRangePicker
         {
             var rightMonth = date;
             var leftMonth = LinkedCalendars == true
-                ? date.AddMonths(-1)
+                ? AddMonths(date, -1)
                 : (DateTimeOffset?)null;
 
             return MonthChanged(leftMonth, rightMonth);
+        }
+
+        /// <summary>
+        /// Stays on the same date when the supported dates end
+        /// </summary>
+        private static DateTimeOffset AddMonths(DateTimeOffset date, int months)
+        {
+            try
+            {
+                return date.AddMonths(months);
+            }
+            catch (ArgumentOutOfRangeException)
+            {
+                return date;
+            }
         }
 
         private CancellationTokenSource RunningTaskToken;
@@ -624,22 +677,51 @@ namespace BlazorDateRangePicker
 
         private async Task StartTimeChanged(TimeSpan start)
         {
+            var previousEnd = EndTime;
+
             StartTime = start;
             TStartDate = TStartDate.HasValue ? SafeSetStartTime(TStartDate.Value) : null;
+            if (SingleDatePicker == true)
+            {
+                EndTime = start;
+                TEndDate = TStartDate;
+            }
+            KeepOrder();
+
             await OnStartTimeChanged.InvokeAsync(start);
+            if (EndTime != previousEnd) await OnEndTimeChanged.InvokeAsync(EndTime);
         }
 
         private async Task EndTimeChanged(TimeSpan end)
         {
             EndTime = end;
             TEndDate = TEndDate.HasValue ? SafeSetEndTime(TEndDate.Value) : null;
-            await OnEndTimeChanged.InvokeAsync(end);
+            if (SingleDatePicker == true)
+            {
+                StartTime = end;
+                TStartDate = TEndDate;
+            }
+            KeepOrder();
+
+            await OnEndTimeChanged.InvokeAsync(EndTime);
+        }
+
+        /// <summary>
+        /// On the same day the end time may be before the start time, the end is moved to the start then
+        /// </summary>
+        private void KeepOrder()
+        {
+            if (TStartDate?.Date == TEndDate?.Date && TStartDate?.DateTime > TEndDate?.DateTime)
+            {
+                TEndDate = TStartDate;
+                EndTime = StartTime;
+            }
         }
 
         public virtual async Task ClickDate(DateTimeOffset date)
         {
             HoverDate = null;
-            if (TEndDate.HasValue || TStartDate == null || date.Date.Add(EndTime) < TStartDate)
+            if (SingleDatePicker == true || TEndDate.HasValue || TStartDate == null || date.Date < TStartDate.Value.Date)
             {
                 // picking start
                 TEndDate = null;
@@ -650,6 +732,7 @@ namespace BlazorDateRangePicker
             {
                 // picking end
                 TEndDate = SafeSetEndTime(date);
+                KeepOrder();
                 await OnSelectionEnd.InvokeAsync(TEndDate.Value);
                 if (AutoApply == true)
                 {
@@ -693,18 +776,21 @@ namespace BlazorDateRangePicker
         {
             await Close();
 
-            StartDate = TStartDate;
-            await StartDateChanged.InvokeAsync(TStartDate);
+            // The parent may render between the events and pass its old dates back
+            var (start, end) = (TStartDate, TEndDate);
 
-            EndDate = TEndDate;
-            await EndDateChanged.InvokeAsync(TEndDate);
+            StartDate = start;
+            await StartDateChanged.InvokeAsync(start);
 
-            if (TStartDate.HasValue && TEndDate.HasValue)
+            EndDate = end;
+            await EndDateChanged.InvokeAsync(end);
+
+            if (start.HasValue && end.HasValue)
             {
                 await OnRangeSelect.InvokeAsync(new DateRange
                 {
-                    Start = TStartDate.Value,
-                    End = TEndDate.Value
+                    Start = start.Value,
+                    End = end.Value
                 });
             }
         }
@@ -712,8 +798,9 @@ namespace BlazorDateRangePicker
         public async Task ClickCancel(MouseEventArgs e)
         {
             TStartDate = StartDate;
-            TEndDate = EndDate;
+            TEndDate = SingleDatePicker == true ? StartDate : EndDate;
             HoverDate = null;
+            SyncTimes();
 
             await Close();
             await OnCancel.InvokeAsync(e != null);
@@ -732,18 +819,24 @@ namespace BlazorDateRangePicker
 
             SyncTimes();
 
-            var selectedRange = Ranges?.FirstOrDefault(r =>
-                r.Value.Start.Date == TStartDate?.Date &&
-                r.Value.End.Date == TEndDate?.Date);
-            if (selectedRange?.Value != null)
+            // Several ranges may cover the same days, keep the one chosen by the user
+            var selectedLabels = Ranges?
+                .Where(r => r.Value.Start.Date == TStartDate?.Date && r.Value.End.Date == TEndDate?.Date)
+                .Select(r => r.Key)
+                .ToList();
+            if (selectedLabels?.Count > 0)
             {
-                ChosenLabel = selectedRange.Value.Key;
+                if (!selectedLabels.Contains(ChosenLabel)) ChosenLabel = selectedLabels[0];
                 if (AlwaysShowCalendars != true) CalendarsVisible = false;
             }
             else if (CalendarsVisible || AlwaysShowCalendars == true)
             {
                 ChosenLabel = CustomRangeLabel;
                 CalendarsVisible = true;
+            }
+            else if (Ranges?.Count > 0)
+            {
+                ChosenLabel = TStartDate.HasValue ? CustomRangeLabel : null;
             }
 
             var module = await Module;
@@ -760,10 +853,15 @@ namespace BlazorDateRangePicker
         {
             Prerender = true;
 
-            var newLeftMonth = TStartDate ?? DateTime.Today;
+            // Nothing is selected: show today or the nearest month with available dates
+            DateTimeOffset defaultMonth = DateTime.Today;
+            if (defaultMonth.Date > MaxDate?.Date) defaultMonth = MaxDate.Value;
+            else if (defaultMonth.Date < MinDate?.Date) defaultMonth = MinDate.Value;
+
+            var newLeftMonth = TStartDate ?? defaultMonth;
             var newRightMonth = LinkedCalendars == true
-                ? newLeftMonth.AddMonths(1)
-                : (TEndDate ?? newLeftMonth.AddMonths(1));
+                ? AddMonths(newLeftMonth, 1)
+                : (TEndDate ?? AddMonths(newLeftMonth, 1));
 
             if (newLeftMonth.Month == newRightMonth.Month
                 && newLeftMonth.Year == newRightMonth.Year)

@@ -1,3 +1,5 @@
+using Microsoft.Extensions.DependencyInjection;
+
 namespace BlazorDateRangePicker.Tests;
 
 public class SelectionTests : PickerTestBase
@@ -118,6 +120,55 @@ public class SelectionTests : PickerTestBase
         Assert.False(IsOpen(cut));
     }
 
+    // EndDate is empty: only StartDate is bound, or both are and nothing is selected yet
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SingleDatePicker_applies_once_when_EndDate_is_empty(bool fromConfig)
+    {
+        if (fromConfig) Services.AddDateRangePicker(c => c.SingleDatePicker = true);
+        var log = new List<string>();
+        var cut = Render<DateRangePicker>(p =>
+        {
+            if (!fromConfig) p.Add(x => x.SingleDatePicker, true).Add(x => x.EndDate, null);
+            p.Add(x => x.StartDate, D(2024, 5, 10))
+                .Add(x => x.OnSelectionStart, d => log.Add($"start {d:dd}"))
+                .Add(x => x.OnSelectionEnd, d => log.Add($"end {d:dd}"))
+                .Add(x => x.OnRangeSelect, r => log.Add($"range {r.Start:dd}-{r.End:dd}"));
+        });
+
+        ClickDay(cut, 15);
+
+        Assert.Equal(["start 15", "range 15-15"], log);
+    }
+
+    [Fact]
+    public void Single_picker_end_follows_a_new_start_from_the_parent()
+    {
+        var cut = Render<DateRangePicker>(p => p.Add(x => x.SingleDatePicker, true).Add(x => x.StartDate, D(2024, 5, 10)));
+
+        cut.Render(p => p.Add(x => x.StartDate, D(2024, 5, 12)));
+
+        Assert.Equal((D(2024, 5, 12), D(2024, 5, 12)), (cut.Instance.TStartDate, cut.Instance.TEndDate));
+    }
+
+    [Fact]
+    public void Reported_range_is_the_selected_one_when_the_parent_renders_between_the_events()
+    {
+        DateRange selected = null;
+        IRenderedComponent<DateRangePicker> cut = null;
+        cut = RenderMay(p => p
+            // The parent has not accepted the new start and passes the old one again
+            .Add(x => x.StartDateChanged, _ => cut.Render(b => b.Add(x => x.StartDate, D(2024, 5, 10))))
+            .Add(x => x.OnRangeSelect, v => selected = v));
+
+        ClickDay(cut, 12);
+        ClickDay(cut, 14);
+        Apply(cut);
+
+        Assert.Equal((12, 14), (selected.Start.Day, selected.End.Day));
+    }
+
     [Fact]
     public async Task SingleDatePicker_without_AutoApply_waits_for_the_button()
     {
@@ -165,6 +216,33 @@ public class SelectionTests : PickerTestBase
         Assert.Contains("in-range", Day(cut, 12).ClassList);
         Assert.Contains("in-range", Day(cut, 14).ClassList);
         Assert.DoesNotContain("in-range", Day(cut, 15).ClassList);
+    }
+
+    [Fact]
+    public void Click_clears_hover()
+    {
+        var cut = RenderMay();
+        ClickDay(cut, 10);
+        Day(cut, 14).MouseOver();
+
+        ClickDay(cut, 12);
+
+        Assert.Null(cut.Instance.HoverDate);
+        Assert.DoesNotContain("in-range", Day(cut, 14).ClassList);
+    }
+
+    [Fact]
+    public async Task Cancel_clears_hover()
+    {
+        var cut = RenderMay();
+        await Open(cut);
+        ClickDay(cut, 10);
+        Day(cut, 25).MouseOver();
+
+        cut.Find(".cancelBtn").Click();
+
+        Assert.Null(cut.Instance.HoverDate);
+        Assert.DoesNotContain("in-range", Day(cut, 25).ClassList);
     }
 
     [Fact]

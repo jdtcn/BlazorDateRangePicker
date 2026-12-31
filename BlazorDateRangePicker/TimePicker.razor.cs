@@ -31,14 +31,20 @@ namespace BlazorDateRangePicker
             SecondsRange = Enumerable.Range(0, 60);
         }
 
+        private int _version;
+
         protected override async Task OnParametersSetAsync()
         {
+            var version = ++_version;
             if (Picker.TimeEnabledFunction != null)
             {
                 var timeEnabled = await Picker.TimeEnabledFunction(Day);
-                CustomHoursRange = timeEnabled.Hours;
-                MinutesRange = timeEnabled.Minutes;
-                SecondsRange = timeEnabled.Seconds;
+                // The day has changed while the function was running
+                if (version != _version) return;
+
+                CustomHoursRange = timeEnabled?.Hours;
+                MinutesRange = timeEnabled?.Minutes ?? Enumerable.Range(0, 60);
+                SecondsRange = timeEnabled?.Seconds ?? Enumerable.Range(0, 60);
             }
             else
             {
@@ -84,6 +90,14 @@ namespace BlazorDateRangePicker
             }
         }
 
+        /// <summary>
+        /// The current minute may not match the increment (23:59 at the end of the day), a select cannot show a missing option.
+        /// It is not added to the result of a user function, it may be forbidden there.
+        /// </summary>
+        private bool IsMinuteShown(int minute) =>
+            minute % Math.Max(1, Picker.TimePickerIncrement ?? 1) == 0
+            || (minute == Minute && Picker.TimeEnabledFunction == null);
+
         private int Minute { get => Time.Minutes; set => Set(m: value); }
         private int Second { get => Time.Seconds; set => Set(s: value); }
 
@@ -91,7 +105,8 @@ namespace BlazorDateRangePicker
         {
             Time = TimeSpan.FromHours(h ?? Time.Hours)
                  + TimeSpan.FromMinutes(m ?? Minute)
-                 + TimeSpan.FromSeconds(s ?? Second);
+                 // Hidden seconds must not get into the result
+                 + TimeSpan.FromSeconds(Picker.TimePickerSeconds == true ? s ?? Second : 0);
 
             TimeChanged.InvokeAsync(Time);
         }

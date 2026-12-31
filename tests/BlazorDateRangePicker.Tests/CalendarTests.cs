@@ -225,6 +225,31 @@ public class CalendarTests : PickerTestBase
     }
 
     [Theory]
+    [InlineData(2020, 2021, 2021)]
+    [InlineData(2200, 2201, 2200)]
+    public void Empty_picker_shows_the_nearest_available_month(int minYear, int maxYear, int expectedYear)
+    {
+        var cut = Render<DateRangePicker>(p => p
+            .Add(x => x.MinDate, D(minYear, 5, 5))
+            .Add(x => x.MaxDate, D(maxYear, 5, 25)));
+
+        Assert.Equal((expectedYear, 5), Shown(cut.Instance.LeftCalendar));
+    }
+
+    [Theory]
+    [InlineData(1, 1)]
+    [InlineData(9999, 12)]
+    public void Linked_calendars_stop_at_the_supported_dates(int year, int month)
+    {
+        var cut = Render<DateRangePicker>(p => p
+            .Add(x => x.LinkedCalendars, true)
+            .Add(x => x.StartDate, D(year, month, 15))
+            .Add(x => x.EndDate, D(year, month, 16)));
+
+        Assert.Equal((year, month), Shown(cut.Instance.LeftCalendar));
+    }
+
+    [Theory]
     [InlineData(1900)]
     [InlineData(1950)]
     [InlineData(2200)]

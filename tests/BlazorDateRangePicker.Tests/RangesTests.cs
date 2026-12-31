@@ -64,6 +64,48 @@ public class RangesTests : PickerTestBase
         Assert.Equal("Selected", cut.Find(".ranges li.active").TextContent);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Custom_label_is_active_for_an_unlisted_range(bool alwaysShowCalendars)
+    {
+        var cut = RenderMay(p => p.Add(x => x.Ranges, Ranges).Add(x => x.AlwaysShowCalendars, alwaysShowCalendars));
+        await Open(cut);
+        await cut.InvokeAsync(() => cut.Instance.Close());
+
+        cut.Render(p => p.Add(x => x.StartDate, D(2024, 5, 3)));
+        await Open(cut);
+
+        Assert.Equal("Custom Range", cut.Find(".ranges li.active").TextContent);
+    }
+
+    [Fact]
+    public async Task There_is_no_label_without_ranges()
+    {
+        var cut = RenderMay();
+
+        await Open(cut);
+
+        Assert.Null(cut.Instance.ChosenLabel);
+    }
+
+    [Fact]
+    public async Task Chosen_range_stays_active_when_several_cover_the_same_days()
+    {
+        var cut = RenderMay(p => p
+            .Add(x => x.TimePicker, true)
+            .Add(x => x.Ranges, new()
+            {
+                ["Half an hour"] = new() { Start = D(2024, 5, 10, 10, 30), End = D(2024, 5, 10, 11) },
+                ["Hour"] = new() { Start = D(2024, 5, 10, 10), End = D(2024, 5, 10, 11) }
+            }));
+        cut.FindAll(".ranges li")[1].Click();
+
+        await Open(cut);
+
+        Assert.Equal("Hour", cut.Find(".ranges li.active").TextContent);
+    }
+
     [Fact]
     public void Range_time_is_used_with_the_time_picker()
     {

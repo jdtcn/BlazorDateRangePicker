@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace BlazorDateRangePicker.Tests;
 
 public class InputTests : PickerTestBase
@@ -111,6 +113,151 @@ public class InputTests : PickerTestBase
         cut.Find("input").Input("6/1/2024 - 6/2/2024");
 
         Assert.Equal(D(2024, 5, 10), cut.Instance.StartDate);
+    }
+
+    [Theory]
+    [InlineData("yyyy-MM-dd", "2024-06-01 - 2024-06-05")]
+    [InlineData("yyyy-MM-dd", "2024-06-01-2024-06-05")]
+    [InlineData("dd-MM-yyyy", "01-06-2024 - 05-06-2024")]
+    [InlineData("M/d/yyyy", "6/1/2024-6/5/2024")]
+    public void Range_is_parsed_when_the_date_format_contains_dashes(string format, string text)
+    {
+        var cut = RenderMay(p => p.Add(x => x.DateFormat, format));
+
+        cut.Find("input").Input(text);
+
+        Assert.Equal((D(2024, 6, 1).Date, D(2024, 6, 5).Date), (cut.Instance.StartDate?.Date, cut.Instance.EndDate?.Date));
+    }
+
+    [Theory]
+    [InlineData("nl-NL")]
+    [InlineData("en-CA")]
+    [InlineData("sv-SE")]
+    [InlineData("de-DE")]
+    public void Displayed_text_can_be_parsed_back(string name)
+    {
+        var culture = CultureInfo.GetCultureInfo(name);
+        var cut = RenderMay(p => p.Add(x => x.Culture, culture));
+
+        cut.Find("input").Input(Value(cut).Replace("10", "11"));
+
+        Assert.Equal((D(2024, 5, 11).Date, D(2024, 5, 20).Date), (cut.Instance.StartDate?.Date, cut.Instance.EndDate?.Date));
+    }
+
+    [Theory]
+    [InlineData("M/d/yyyy", "6/1/2024 - 6/5/2024")]
+    [InlineData("yyyy-MM-dd", "2024-06-01")]
+    public void Single_picker_takes_the_first_date(string format, string text)
+    {
+        var cut = RenderMay(p => p.Add(x => x.SingleDatePicker, true).Add(x => x.DateFormat, format));
+
+        cut.Find("input").Input(text);
+
+        Assert.Equal((D(2024, 6, 1), D(2024, 6, 1)), (cut.Instance.StartDate, cut.Instance.EndDate));
+    }
+
+    [Fact]
+    public void Typed_single_date_is_clamped_to_MaxDate()
+    {
+        var cut = RenderMay(p => p.Add(x => x.SingleDatePicker, true).Add(x => x.MaxDate, D(2024, 5, 25, 14)));
+
+        cut.Find("input").Input("12/31/2030");
+
+        Assert.Equal(D(2024, 5, 25), cut.Instance.StartDate);
+    }
+
+    [Fact]
+    public void MinDate_and_MaxDate_limit_days_whatever_their_time_is()
+    {
+        var cut = RenderMay(p => p.Add(x => x.MinDate, D(2024, 5, 5, 14)).Add(x => x.MaxDate, D(2024, 5, 25, 3)));
+
+        cut.Find("input").Input("5/5/2024 - 5/25/2024");
+
+        Assert.Equal("5/5/2024 - 5/25/2024", cut.Instance.FormattedRange);
+        Assert.Equal(5, cut.Instance.StartDate?.Day);
+    }
+
+    [Theory]
+    [InlineData(false, "5/15/2024 - 5/17/2024")]
+    [InlineData(true, "5/15/2024 - 5/17/2024")]
+    [InlineData(true, "5/13/2024 - 5/15/2024")]
+    public async Task Typed_disabled_day_is_not_accepted(bool isAsync, string text)
+    {
+        var cut = RenderMay(p =>
+        {
+            if (isAsync) p.Add(x => x.DaysEnabledFunctionAsync, async d => { await Task.Yield(); return d.Day != 15; });
+            else p.Add(x => x.DaysEnabledFunction, d => d.Day != 15);
+        });
+
+        await cut.Find("input").InputAsync(text);
+
+        Assert.Equal(10, cut.Instance.StartDate?.Day);
+    }
+
+    [Fact]
+    public async Task Slow_answer_about_an_older_text_is_ignored()
+    {
+        var first = new TaskCompletionSource<bool>();
+        var slow = false;
+        var cut = RenderMay(p => p.Add(x => x.DaysEnabledFunctionAsync,
+            d => slow && d.Month == 6 && d.Day == 1 ? first.Task : Task.FromResult(true)));
+        slow = true;
+
+        var older = cut.Find("input").InputAsync("6/1/2024 - 6/2/2024");
+        slow = false;
+        await cut.Find("input").InputAsync("7/1/2024 - 7/2/2024");
+        await cut.InvokeAsync(() => first.SetResult(true));
+        await older;
+
+        Assert.Equal(7, cut.Instance.StartDate?.Month);
+    }
+
+    [Theory]
+    [InlineData("05/12/2024 10:00 - 05/12/2024 17:00", true)]
+    [InlineData("05/12/2024 10:00 - 05/12/2024 20:00", false)]
+    public void Spans_shorter_than_a_day_are_checked_to_the_time(string text, bool accepted)
+    {
+        var cut = RenderMay(p => p
+            .Add(x => x.TimePicker, true)
+            .Add(x => x.DateFormat, "MM/dd/yyyy HH:mm")
+            .Add(x => x.MaxSpan, TimeSpan.FromHours(8)));
+
+        cut.Find("input").Input(text);
+
+        Assert.Equal(accepted ? D(2024, 5, 12, 10) : D(2024, 5, 10), cut.Instance.StartDate);
+    }
+
+    [Fact]
+    public void Unlimited_MaxSpan_is_supported()
+    {
+        var cut = RenderMay(p => p.Add(x => x.MaxSpan, TimeSpan.MaxValue));
+
+        cut.Find("input").Input("6/1/2024 - 6/5/2024");
+
+        Assert.Equal(6, cut.Instance.StartDate?.Month);
+    }
+
+    [Fact]
+    public void Typed_midnight_is_kept()
+    {
+        var cut = RenderMay(p => p.Add(x => x.TimePicker, true).Add(x => x.DateFormat, "MM/dd/yyyy HH:mm"));
+
+        cut.Find("input").Input("05/12/2024 10:00 - 05/14/2024 00:00");
+
+        Assert.Equal((D(2024, 5, 12, 10), D(2024, 5, 14)), (cut.Instance.StartDate, cut.Instance.EndDate));
+    }
+
+    [Fact]
+    public void Typed_range_of_one_day_does_not_end_before_it_starts()
+    {
+        var cut = Render<DateRangePicker>(p => p
+            .Add(x => x.TimePicker, true)
+            .Add(x => x.InitialStartTime, TimeSpan.FromHours(18))
+            .Add(x => x.InitialEndTime, TimeSpan.FromHours(9)));
+
+        cut.Find("input").Input("5/15/2024 - 5/15/2024");
+
+        Assert.Equal((D(2024, 5, 15, 18), D(2024, 5, 15, 18)), (cut.Instance.StartDate, cut.Instance.EndDate));
     }
 
     [Fact]
