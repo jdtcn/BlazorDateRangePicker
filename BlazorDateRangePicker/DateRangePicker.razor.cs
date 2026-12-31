@@ -280,7 +280,24 @@ namespace BlazorDateRangePicker
         protected override async Task OnParametersSetAsync()
         {
             if (TimePicker == true && AutoApply == true) AutoApply = false;
+            await RecalculateAsync();
+        }
+
+        private int _recalculation;
+
+        /// <summary>
+        /// Updates both calendars. If called again while user functions are running, only the latest call completes.
+        /// </summary>
+        private async Task RecalculateAsync()
+        {
+            var current = ++_recalculation;
+
+            // Both calendars must be ready to render before the first await
+            LeftCalendar.Layout();
+            RightCalendar.Layout();
+
             await LeftCalendar.CalculateCalendar();
+            if (current != _recalculation) return;
             await RightCalendar.CalculateCalendar();
         }
 
@@ -557,8 +574,7 @@ namespace BlazorDateRangePicker
                 if (AutoApply == true) await ClickApply(null);
             }
 
-            await LeftCalendar.CalculateCalendar();
-            await RightCalendar.CalculateCalendar();
+            await RecalculateAsync();
         }
 
         private DateTimeOffset SafeSetStartTime(DateTimeOffset date) => SafeSetTime(date, true);
@@ -595,8 +611,7 @@ namespace BlazorDateRangePicker
             if (!TEndDate.HasValue)
             {
                 HoverDate = date;
-                await LeftCalendar.CalculateCalendar();
-                await RightCalendar.CalculateCalendar();
+                await RecalculateAsync();
             }
         }
 
@@ -717,8 +732,7 @@ namespace BlazorDateRangePicker
         /// </summary>
         public async Task Close()
         {
-            await LeftCalendar.CalculateCalendar();
-            await RightCalendar.CalculateCalendar();
+            await RecalculateAsync();
             Visible = false;
             await OnClosed.InvokeAsync(null);
         }

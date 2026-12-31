@@ -206,10 +206,34 @@ public class SelectionTests : PickerTestBase
         Assert.Contains("disabled", Day(cut, 12).ClassList);
         Assert.Contains("available", Day(cut, 13).ClassList);
         Assert.Contains("available", Day(cut, 16).ClassList);
-        Assert.Contains("disabled", Day(cut, 18).ClassList);
-        ClickDay(cut, 18);
+        Assert.Contains("disabled", Day(cut, 17).ClassList);
+        ClickDay(cut, 17);
         Assert.Null(cut.Instance.TEndDate);
     }
+
+    // The time of the end date is selected later, a day is available if any time in it may fit
+    [Theory]
+    [InlineData(0, 1, null, 10, 31)]
+    [InlineData(18, 1, null, 10, 31)]
+    [InlineData(0, null, 8, 10, 10)]
+    [InlineData(9, null, 8, 10, 10)]
+    [InlineData(18, 72, 168, 14, 17)]
+    public void Span_limits_take_the_start_time_into_account(int startHour, int? minHours, int? maxHours, int first, int last)
+    {
+        var cut = Render<DateRangePicker>(p => p
+            .Add(x => x.TimePicker, true)
+            .Add(x => x.StartDate, D(2024, 5, 1, startHour))
+            .Add(x => x.EndDate, D(2024, 5, 2, 17, 45))
+            .Add(x => x.MinSpan, minHours.HasValue ? TimeSpan.FromHours(minHours.Value) : null)
+            .Add(x => x.MaxSpan, maxHours.HasValue ? TimeSpan.FromHours(maxHours.Value) : null));
+
+        ClickDay(cut, 10);
+
+        Assert.Equal(Enumerable.Range(first, last - first + 1), AvailableFrom(cut, 10));
+    }
+
+    private static IEnumerable<int> AvailableFrom(IRenderedComponent<DateRangePicker> cut, int day) =>
+        cut.FindAll(".left tbody td.available:not(.ends)").Select(td => int.Parse(td.TextContent)).Where(d => d >= day);
 
     [Theory]
     [InlineData(false)]

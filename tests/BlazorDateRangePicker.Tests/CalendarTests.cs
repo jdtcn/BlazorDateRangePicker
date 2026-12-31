@@ -100,6 +100,28 @@ public class CalendarTests : PickerTestBase
     }
 
     [Fact]
+    public void ISO_week_is_the_one_with_most_of_the_days_when_the_week_starts_on_Sunday()
+    {
+        // The row of 5-11 May: Sunday belongs to week 18, the other days to week 19
+        var cut = RenderMay(p => p.Add(x => x.ShowISOWeekNumbers, true));
+
+        Assert.Equal(["18", "19", "20", "21", "22", "23"], Texts(cut, ".left td.week"));
+    }
+
+    [Fact]
+    public void ISO_week_of_the_last_days_of_December()
+    {
+        // 30 December 2024 is a Monday of week 1 of 2025
+        var cut = Render<DateRangePicker>(p => p
+            .Add(x => x.StartDate, D(2024, 12, 10))
+            .Add(x => x.EndDate, D(2024, 12, 10))
+            .Add(x => x.FirstDayOfWeek, DayOfWeek.Monday)
+            .Add(x => x.ShowISOWeekNumbers, true));
+
+        Assert.Equal(["48", "49", "50", "51", "52", "1"], Texts(cut, ".left td.week"));
+    }
+
+    [Fact]
     public void Week_numbers_are_hidden_by_default() => Assert.Empty(RenderMay().FindAll(".week"));
 
     [Fact]
@@ -177,6 +199,69 @@ public class CalendarTests : PickerTestBase
         Assert.Empty(cut.FindAll(".right th.next"));
         Assert.Equal(["2024"], Texts(cut, ".left .yearselect option"));
         Assert.Equal(["5", "6"], cut.FindAll(".left .monthselect option:not([disabled])").Select(o => o.GetAttribute("value")));
+    }
+
+    [Fact]
+    public void Arrows_do_not_lead_to_fully_disabled_months()
+    {
+        var cut = RenderMay(p => p
+            .Add(x => x.ShowOnlyOneCalendar, true)
+            .Add(x => x.MinDate, D(2024, 5, 1))
+            .Add(x => x.MaxDate, D(2024, 5, 31, 23, 59, 59)));
+
+        Assert.Empty(cut.FindAll(".left th.prev"));
+        Assert.Empty(cut.FindAll(".left th.next"));
+    }
+
+    [Theory]
+    [InlineData(1900)]
+    [InlineData(1950)]
+    [InlineData(2200)]
+    public void Dropdowns_show_years_outside_the_default_list(int year)
+    {
+        var cut = Render<DateRangePicker>(p => p
+            .Add(x => x.StartDate, D(year, 1, 10))
+            .Add(x => x.EndDate, D(year, 1, 12)));
+
+        Assert.Equal(year.ToString(), cut.Find(".left .yearselect option[selected]").GetAttribute("value"));
+        Assert.Equal(12, cut.FindAll(".left .monthselect option:not([disabled])").Count);
+    }
+
+    [Fact]
+    public void Calendar_is_complete_while_an_asynchronous_day_function_is_running()
+    {
+        var answer = new TaskCompletionSource<bool>();
+
+        var cut = RenderMay(p => p
+            .Add(x => x.ShowISOWeekNumbers, true)
+            .Add(x => x.DaysEnabledFunctionAsync, _ => answer.Task));
+
+        Assert.Equal(84, cut.FindAll("tbody td:not(.week)").Count);
+        Assert.Empty(cut.FindAll("td.available"));
+
+        answer.SetResult(true);
+        cut.WaitForAssertion(() => Assert.Equal(84, cut.FindAll("td.available").Count));
+    }
+
+    [Fact]
+    public async Task Slow_calculation_of_a_previous_month_does_not_touch_the_calendar()
+    {
+        var march = new TaskCompletionSource();
+        var slow = false;
+        var cut = RenderMay(p => p.Add(x => x.DaysEnabledFunctionAsync, async d =>
+        {
+            if (slow && d.Month == 3) await march.Task;
+            return true;
+        }));
+        slow = true;
+
+        cut.Find(".left .monthselect").Change("3");
+        cut.Find(".left .monthselect").Change("6");
+        await cut.InvokeAsync(() => march.SetResult());
+
+        cut.WaitForAssertion(() => Assert.Equal(84, cut.FindAll("td.available").Count));
+        Assert.Equal((2024, 6), Shown(cut.Instance.LeftCalendar));
+        Assert.All(cut.Instance.LeftCalendar.Calendar, row => Assert.Equal(DayOfWeek.Sunday, row[0].Day.DayOfWeek));
     }
 
     [Fact]

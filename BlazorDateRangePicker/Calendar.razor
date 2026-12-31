@@ -15,12 +15,13 @@
             <th colspan="5" class="month">
                 @if (Picker.ShowDropdowns == true)
                 {
-                    var inMinYear = CurrentYear == MinYear;
-                    var inMaxYear = CurrentYear == MaxYear;
+                    var inMinYear = CurrentYear == Picker.MinDate?.Year;
+                    var inMaxYear = CurrentYear == Picker.MaxDate?.Year;
+                    var afterMaxYear = CurrentYear > Picker.MaxDate?.Year;
                     <select class="monthselect" @bind="@CurrentMonth">
                         @for (var m = 1; m < 13; m++)
                         {
-                            var enabled = (!inMinYear || (m >= Picker.MinDate?.Month)) && (!inMaxYear || (m <= Picker.MaxDate?.Month)) && CurrentYear <= MaxYear;
+                            var enabled = (!inMinYear || (m >= Picker.MinDate?.Month)) && (!inMaxYear || (m <= Picker.MaxDate?.Month)) && !afterMaxYear;
                             var selected = m == CurrentMonth;
                             <option @key="m" selected="@selected" disabled="@(!enabled)" value="@m">
                                 @Picker.Culture.DateTimeFormat.GetMonthName(m)
@@ -29,6 +30,10 @@
                     </select>
 
                     <select class="yearselect" @bind="CurrentYear">
+                        @if (CurrentYear < MinYear)
+                        {
+                            <option @key="CurrentYear" value="@CurrentYear" selected="true">@CurrentYear</option>
+                        }
                         @for (var y = MinYear; y <= MaxYear; y++)
                         {
                             <option @key="y" value="@y" selected="@(y == CurrentYear)">@y</option>
@@ -74,7 +79,7 @@
                 else if (Picker.ShowISOWeekNumbers == true)
                 {
                     <td class="week">
-                        @GetIso8601WeekOfYear(row[0].Day.DateTime)
+                        @GetIsoWeek(row)
                     </td>
                 }
                

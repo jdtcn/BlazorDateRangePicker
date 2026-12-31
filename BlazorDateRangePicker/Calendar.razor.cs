@@ -41,11 +41,11 @@ namespace BlazorDateRangePicker
         }
 
         private bool PrevBtnVisible =>
-            (!Picker.MinDate.HasValue || Picker.MinDate < CalendarData.FirstDay)
+            (!Picker.MinDate.HasValue || Picker.MinDate.Value.Date < CalendarData.FirstDay.Date)
             && CalendarData.FirstDay.Date > DateTime.MinValue.Date
             && (Picker.LinkedCalendars != true || Side == SideType.Left);
         private bool NextBtnVisible =>
-            (!Picker.MaxDate.HasValue || Picker.MaxDate > CalendarData.LastDay)
+            (!Picker.MaxDate.HasValue || Picker.MaxDate.Value.Date > CalendarData.LastDay.Date)
             && CalendarData.LastDay.Date < DateTime.MaxValue.Date
             && (Picker.LinkedCalendars != true || Side == SideType.Right || Picker.ShowOnlyOneCalendar == true);
 
@@ -121,18 +121,17 @@ namespace BlazorDateRangePicker
         {
             var weekRule = Picker.Culture.DateTimeFormat.CalendarWeekRule;
             var firstDayOfWeek = CalendarData.FirstDayOfWeek;
-            return DateTimeFormatInfo.CurrentInfo.Calendar.GetWeekOfYear(time, weekRule, firstDayOfWeek);
+            return Picker.Culture.DateTimeFormat.Calendar.GetWeekOfYear(time, weekRule, firstDayOfWeek);
         }
 
-        private int GetIso8601WeekOfYear(DateTime time)
+        /// <summary>
+        /// A row may start on any day and cover two ISO weeks, its Thursday belongs to the week with most of the days
+        /// </summary>
+        private static int? GetIsoWeek(List<CalendarItem> row)
         {
-            DayOfWeek day = CultureInfo.InvariantCulture.Calendar.GetDayOfWeek(time);
-            if (day >= DayOfWeek.Monday && day <= DayOfWeek.Wednesday)
-            {
-                time = time.AddDays(3);
-            }
-
-            return CultureInfo.InvariantCulture.Calendar.GetWeekOfYear(time, CalendarWeekRule.FirstFourDayWeek, DayOfWeek.Monday);
+            var days = row.Where(d => !d.OutOfRange).ToList();
+            var day = days.Find(d => d.Day.DayOfWeek == DayOfWeek.Thursday) ?? days.FirstOrDefault();
+            return day == null ? null : ISOWeek.GetWeekOfYear(day.Day.DateTime);
         }
     }
 }
