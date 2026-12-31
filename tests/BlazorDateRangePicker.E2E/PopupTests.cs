@@ -417,5 +417,19 @@ public class PopupTests(E2EFixture fixture) : E2ETest(fixture)
         await Expect(Popup).ToBeVisibleAsync();
     }
 
+    [Fact]
+    public async Task Colors_can_be_changed_with_variables()
+    {
+        await GoTo("range");
+        await Page.AddStyleTagAsync(new() { Content = ":root { --drp-bg: rgb(33, 37, 41); --drp-color: rgb(248, 249, 250); --drp-active-bg: rgb(200, 0, 0); }" });
+        await Input.ClickAsync();
+        await Expect(Popup).ToBeVisibleAsync();
+
+        await Expect(Popup).ToHaveCSSAsync("background-color", "rgb(33, 37, 41)");
+        await Expect(Day(2)).ToHaveCSSAsync("color", "rgb(248, 249, 250)");
+        await Expect(Page.Locator(".left td.start-date")).ToHaveCSSAsync("background-color", "rgb(200, 0, 0)");
+        await Expect(Page.Locator(".left td.off").First).ToHaveCSSAsync("background-color", "rgb(33, 37, 41)");
+    }
+
     private static void Near(float expected, float actual) => Assert.InRange(actual, expected - 1.5f, expected + 1.5f);
 }

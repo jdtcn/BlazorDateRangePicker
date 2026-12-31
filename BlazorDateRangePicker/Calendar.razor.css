@@ -1,6 +1,6 @@
 ﻿.next span, .prev span {
     color: #fff;
-    border: solid black;
+    border: solid var(--drp-color, black);
     border-width: 0 2px 2px 0;
     border-radius: 0;
     display: inline-block;
@@ -40,32 +40,32 @@ table {
 }
 
 td.available:hover, th.available:hover {
-    background-color: #eee;
+    background-color: var(--drp-hover-bg, #eee);
     border-color: transparent;
     color: inherit;
 }
 
 td.week, th.week {
     font-size: 80%;
-    color: #ccc;
+    color: var(--drp-muted, #ccc);
 }
 
 td.disabled, option.disabled {
-    color: #999;
+    color: var(--drp-muted, #999);
     cursor: not-allowed;
     text-decoration: line-through;
 }
 
 td.off, td.off.in-range, td.off.start-date, td.off.end-date {
-    background-color: #fff;
+    background-color: var(--drp-bg, #fff);
     border-color: transparent;
-    color: #999;
+    color: var(--drp-muted, #999);
 }
 
 td.in-range {
-    background-color: #ebf4f8;
+    background-color: var(--drp-range-bg, #ebf4f8);
     border-color: transparent;
-    color: #000;
+    color: var(--drp-color, #000);
     border-radius: 0;
 }
 
@@ -82,9 +82,9 @@ td.start-date.end-date {
 }
 
 td.active, td.active:hover {
-    background-color: #357ebd;
+    background-color: var(--drp-active-bg, #357ebd);
     border-color: transparent;
-    color: #fff;
+    color: var(--drp-active-color, #fff);
 }
 
 th.month {

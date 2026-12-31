@@ -1,9 +1,9 @@
 ﻿.daterangepicker {
     position: fixed;
-    color: inherit;
-    background-color: #fff;
+    color: var(--drp-color, inherit);
+    background-color: var(--drp-bg, #fff);
     border-radius: 4px;
-    border: 1px solid #ddd;
+    border: 1px solid var(--drp-border, #ddd);
     width: 278px;
     max-width: none;
     padding: 0;
@@ -28,13 +28,13 @@
         top: -7px;
         border-right: 7px solid transparent;
         border-left: 7px solid transparent;
-        border-bottom: 7px solid #ccc;
+        border-bottom: 7px solid var(--drp-border, #ccc);
     }
 
     .daterangepicker:after {
         top: -6px;
         border-right: 6px solid transparent;
-        border-bottom: 6px solid #fff;
+        border-bottom: 6px solid var(--drp-bg, #fff);
         border-left: 6px solid transparent;
     }
 
@@ -87,14 +87,14 @@
             top: initial;
             bottom: -7px;
             border-bottom: initial;
-            border-top: 7px solid #ccc;
+            border-top: 7px solid var(--drp-border, #ccc);
         }
 
         .daterangepicker.drop-up:after {
             top: initial;
             bottom: -6px;
             border-bottom: initial;
-            border-top: 6px solid #fff;
+            border-top: 6px solid var(--drp-bg, #fff);
         }
 
     /* data-flipped is set by the script when the popup only fits on the other side of the input */
@@ -106,14 +106,14 @@
             top: initial;
             bottom: -7px;
             border-bottom: initial;
-            border-top: 7px solid #ccc;
+            border-top: 7px solid var(--drp-border, #ccc);
         }
 
         .daterangepicker[data-flipped]:after {
             top: initial;
             bottom: -6px;
             border-bottom: initial;
-            border-top: 6px solid #fff;
+            border-top: 6px solid var(--drp-bg, #fff);
         }
 
     .daterangepicker.drop-up[data-flipped] {
@@ -124,14 +124,14 @@
             top: -7px;
             bottom: initial;
             border-top: initial;
-            border-bottom: 7px solid #ccc;
+            border-bottom: 7px solid var(--drp-border, #ccc);
         }
 
         .daterangepicker.drop-up[data-flipped]:after {
             top: -6px;
             bottom: initial;
             border-top: initial;
-            border-bottom: 6px solid #fff;
+            border-bottom: 6px solid var(--drp-bg, #fff);
         }
 
     .daterangepicker.single .daterangepicker .ranges, .daterangepicker.single .drp-calendar {
@@ -172,9 +172,9 @@
         }
 
     .daterangepicker .calendar-table {
-        border: 1px solid #fff;
+        border: 1px solid var(--drp-bg, #fff);
         border-radius: 4px;
-        background-color: #fff;
+        background-color: var(--drp-bg, #fff);
     }
 
     .daterangepicker .calendar-time {
@@ -188,7 +188,7 @@
         clear: both;
         text-align: right;
         padding: 8px;
-        border-top: 1px solid #ddd;
+        border-top: 1px solid var(--drp-border, #ddd);
         display: none;
         line-height: 12px;
         vertical-align: middle;
@@ -208,19 +208,19 @@
     }
 
     .daterangepicker.show-ranges.single.rtl .drp-calendar.left {
-        border-right: 1px solid #ddd;
+        border-right: 1px solid var(--drp-border, #ddd);
     }
 
     .daterangepicker.show-ranges.single.ltr .drp-calendar.left {
-        border-left: 1px solid #ddd;
+        border-left: 1px solid var(--drp-border, #ddd);
     }
 
     .daterangepicker.show-ranges.rtl .drp-calendar.right {
-        border-right: 1px solid #ddd;
+        border-right: 1px solid var(--drp-border, #ddd);
     }
 
     .daterangepicker.show-ranges.ltr .drp-calendar.left {
-        border-left: 1px solid #ddd;
+        border-left: 1px solid var(--drp-border, #ddd);
     }
 
     .daterangepicker .ranges {
@@ -247,12 +247,12 @@
     }
 
         .daterangepicker .ranges li:hover {
-            background-color: #eee;
+            background-color: var(--drp-hover-bg, #eee);
         }
 
         .daterangepicker .ranges li.active {
-            background-color: #08c;
-            color: #fff;
+            background-color: var(--drp-active-bg, #08c);
+            color: var(--drp-active-color, #fff);
         }
 
 .daterangepicker-visibility-hidden {
