@@ -3,7 +3,7 @@ Date Range Picker for [Blazor](https://blazor.net/)
 
 [![Nuget (with prereleases)](https://img.shields.io/nuget/vpre/BlazorDateRangePicker.svg)](https://www.nuget.org/packages/BlazorDateRangePicker/)
 
-![https://github.com/jdtcn/BlazorDateRangePicker](https://habrastorage.org/webt/ku/ye/jt/kuyejt2khntesrw6asg9hvwiri0.png)
+![Date range picker with two calendars and a selected range](https://raw.githubusercontent.com/jdtcn/BlazorDateRangePicker/master/images/screenshot.png)
 
 ## [Live Demo](https://blazordaterangepicker.azurewebsites.net/)
 
