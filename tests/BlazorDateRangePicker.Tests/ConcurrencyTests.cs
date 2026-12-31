@@ -256,6 +256,58 @@ public class ConcurrencyTests : PickerTestBase
         Assert.Equal((1, 31), Displayed(cut));
     }
 
+    // The page stores the new date only after a slow operation. During this time, it renders with the old date.
+    [Fact]
+    public async Task Second_cancel_during_a_slow_apply_does_not_bring_back_the_old_dates()
+    {
+        var gate = new TaskCompletionSource();
+        var cut = await RenderPage(p =>
+        {
+            p.Parameters["StartDateChanged"] = p.On<DateTimeOffset?>(async v => { await gate.Task; p.Start = v; });
+            p.Parameters["OnRangeSelect"] = p.On<DateRange>(r => { _log.Add($"{r.Start.Day}-{r.End.Day}"); return Task.CompletedTask; });
+        });
+        await Open(cut);
+        var applying = Select(cut, 1, 3);
+
+        for (var i = 0; i < 2; i++)
+        {
+            await Open(cut);
+            await ClickOutside(cut);
+            Assert.Equal((1, 3), Displayed(cut));
+        }
+
+        await cut.InvokeAsync(gate.SetResult);
+        await applying;
+        Assert.Equal((1, 3), Bound(cut));
+        Assert.Equal(["1-3"], _log);
+    }
+
+    [Fact]
+    public async Task Cancel_keeps_a_date_that_a_slow_EndDateChanged_handler_set()
+    {
+        var gate = new TaskCompletionSource();
+        var cut = await RenderPage(p =>
+        {
+            p.Parameters["EndDateChanged"] = p.On<DateTimeOffset?>(v =>
+            {
+                p.End = v;
+                p.Picker.TEndDate = D(2024, 5, 8);
+                return gate.Task;
+            });
+            p.Parameters["OnRangeSelect"] = p.On<DateRange>(r => { _log.Add($"{r.Start.Day}-{r.End.Day}"); return Task.CompletedTask; });
+        });
+        await Open(cut);
+        var applying = Select(cut, 1, 3);
+        await Open(cut);
+        await ClickOutside(cut);
+
+        await cut.InvokeAsync(gate.SetResult);
+        await applying;
+
+        Assert.Equal((1, 8), Displayed(cut));
+        Assert.Equal(["1-8"], _log);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

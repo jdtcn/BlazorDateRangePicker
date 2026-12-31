@@ -395,8 +395,12 @@ namespace BlazorDateRangePicker
                 if (endDate != EndDate)
                 {
                     TEndDate = endDate;
-                    // The parent did not change the date. It only rendered. Thus, the apply in progress must not use this date.
-                    if (_applying != null && endDate == _receivedEnd) _applying.KnownEnd = endDate;
+                    if (_applying != null)
+                    {
+                        // If the parent passes the same date as before, it only rendered. Then the apply in progress must not use this date.
+                        if (endDate != _receivedEnd) _applying.End = endDate;
+                        _applying.KnownEnd = endDate;
+                    }
                 }
                 _receivedEnd = endDate;
             }
@@ -406,14 +410,21 @@ namespace BlazorDateRangePicker
                 if (startDate != StartDate)
                 {
                     TStartDate = startDate;
-                    var onlyRendered = _applying != null && startDate == _receivedStart;
-                    if (onlyRendered) _applying.KnownStart = startDate;
-                    var singleDatePicker = parameters.TryGetValue(nameof(SingleDatePicker), out bool? enabled) && enabled == true;
-                    if (SingleDatePicker == true || singleDatePicker)
+                    var singleDatePicker = SingleDatePicker == true
+                        || (parameters.TryGetValue(nameof(SingleDatePicker), out bool? enabled) && enabled == true);
+                    if (singleDatePicker)
                     {
                         EndDate = TStartDate;
                         TEndDate = TStartDate;
-                        if (onlyRendered) _applying.KnownEnd = startDate;
+                    }
+
+                    if (_applying != null)
+                    {
+                        var changed = startDate != _receivedStart;
+                        if (changed) _applying.Start = startDate;
+                        if (changed && singleDatePicker) _applying.End = startDate;
+                        _applying.KnownStart = startDate;
+                        if (singleDatePicker) _applying.KnownEnd = startDate;
                     }
                 }
                 _receivedStart = startDate;
@@ -949,10 +960,6 @@ namespace BlazorDateRangePicker
             public DateTimeOffset? End = end;
             public int Version = version;
 
-            // True after the parent got the date.
-            public bool StartSent;
-            public bool EndSent;
-
             // The values of TStartDate and TEndDate that are not a change by the application.
             public DateTimeOffset? KnownStart = start;
             public DateTimeOffset? KnownEnd = end;
@@ -976,11 +983,6 @@ namespace BlazorDateRangePicker
         /// </summary>
         private void GoBackToApply(AppliedRange range)
         {
-            // During the new selection, the parent can change a date that it already got.
-            if (range.StartSent && StartDate != range.KnownStart) range.Start = StartDate;
-            if (range.EndSent && EndDate != range.KnownEnd) range.End = EndDate;
-            if (SingleDatePicker == true) range.End = range.Start;
-
             // The new selection does not exist now. Thus, the handlers can change the dates of the apply again.
             TStartDate = range.KnownStart = range.Start;
             TEndDate = range.KnownEnd = range.End;
@@ -1005,13 +1007,11 @@ namespace BlazorDateRangePicker
 
                 ReadChangesOfHandlers();
                 StartDate = range.Start;
-                range.StartSent = true;
                 await StartDateChanged.InvokeAsync(range.Start);
                 if (range != _applying) return;
 
                 ReadChangesOfHandlers();
                 EndDate = range.End;
-                range.EndSent = true;
                 await EndDateChanged.InvokeAsync(range.End);
                 if (range != _applying) return;
 
