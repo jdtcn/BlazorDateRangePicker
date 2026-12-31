@@ -787,6 +787,8 @@ namespace BlazorDateRangePicker
             }
             catch (Exception ex)
             {
+                // A canceled task is not an error. Blazor uses the same rule for event handlers.
+                if (task.IsCanceled) return;
                 // Blazor cannot find the ErrorBoundary of a removed component. On Blazor Server, an exception here ends the circuit.
                 if (_disposed) return;
 
@@ -958,6 +960,14 @@ namespace BlazorDateRangePicker
                     SyncTimes();
                     Observe(RecalculateAndRenderAsync());
                 }
+            }
+            catch when (range == _applying && IsCurrent())
+            {
+                // The apply failed. Show the dates that the parent has.
+                TStartDate = StartDate;
+                TEndDate = SingleDatePicker == true ? StartDate : EndDate;
+                SyncTimes();
+                throw;
             }
             finally
             {

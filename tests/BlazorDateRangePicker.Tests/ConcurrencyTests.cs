@@ -368,6 +368,43 @@ public class ConcurrencyTests : PickerTestBase
     }
 
     [Fact]
+    public async Task Picker_shows_the_dates_of_the_parent_after_a_handler_fails()
+    {
+        var cut = await RenderPage(p => p.Parameters["StartDateChanged"] = p.On<DateTimeOffset?>(async _ =>
+        {
+            await Task.Yield();
+            throw new InvalidOperationException("save");
+        }));
+        await cut.InvokeAsync(() => cut.Instance.Picker.ClickDate(D(2024, 5, 1)));
+        await cut.InvokeAsync(() => cut.Instance.Picker.ClickDate(D(2024, 5, 3)));
+
+        // The application catches the exception and continues.
+        await Assert.ThrowsAsync<InvalidOperationException>(() => cut.InvokeAsync(() => cut.Instance.Picker.ClickApply(null)));
+
+        Assert.Equal((10, 20), Displayed(cut));
+    }
+
+    [Fact]
+    public async Task Canceled_day_function_after_an_apply_is_not_an_error()
+    {
+        var cancel = false;
+        var cut = await RenderPage(p =>
+        {
+            // The parent does not store the dates. Thus, the picker calculates the days again after the apply.
+            p.Parameters["StartDateChanged"] = p.On<DateTimeOffset?>(async _ => await Task.Yield());
+            p.Parameters["EndDateChanged"] = p.On<DateTimeOffset?>(async _ => { await Task.Yield(); cancel = true; });
+            p.Parameters["DaysEnabledFunctionAsync"] = (Func<DateTimeOffset, Task<bool>>)(_ =>
+                cancel ? Task.FromCanceled<bool>(new CancellationToken(true)) : Task.FromResult(true));
+        });
+        await Open(cut);
+
+        await Select(cut, 1, 3);
+
+        Assert.True(cancel);
+        Assert.False(Renderer.UnhandledException.IsCompleted);
+    }
+
+    [Fact]
     public async Task Handler_of_a_canceled_click_does_not_change_the_apply_in_progress()
     {
         var (applyGate, clickGate) = (new TaskCompletionSource(), new TaskCompletionSource());
