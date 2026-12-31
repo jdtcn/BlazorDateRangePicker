@@ -15,7 +15,9 @@ There is no dependency with jquery, moment, or bootstrap
 Features include limiting the selectable date range, localizable strings and date formats,
 a single date picker mode, and predefined date ranges.
 
-JS Interop is used for popup positioning and outside click handling. With future releases of ASP.NET Core Blazor it will be possible without js.
+JS Interop is used for popup positioning, outside click handling and the keyboard. The script is loaded automatically.
+
+Supported frameworks: net6 - net11. The net6 and net7 builds are not covered by automated tests.
 
 ## Get Started
 
@@ -93,15 +95,15 @@ Using custom markup for picker.
 
 <DateRangePicker Culture="@(System.Globalization.CultureInfo.GetCultureInfo("en-US"))">
     <PickerTemplate>
-        <div id="@context.Id" @onclick="context.Toggle" style="background: #fff; cursor: pointer; padding: 5px 10px; width: 250px; border: 1px solid #ccc;">
+        <button type="button" id="@context.Id" @onclick="context.Toggle" style="background: #fff; cursor: pointer; padding: 5px 10px; width: 250px; border: 1px solid #ccc; text-align: left;">
             <i class="oi oi-calendar"></i>&nbsp;
             <span>@context.FormattedRange @(string.IsNullOrEmpty(context.FormattedRange) ? "Choose dates..." : "")</span>
             <i class="oi oi-chevron-bottom float-right"></i>
-        </div>
+        </button>
     </PickerTemplate>
 </DateRangePicker>
 ````
-Set id="@context.Id" for outside click handling to root element.
+Set id="@context.Id" to the root element, it is used for the position and outside click handling. Use an element that can be focused, such as a button, to open the picker from the keyboard.
 
 Custom buttons:
 
@@ -122,14 +124,14 @@ Custom buttons:
     DateTimeOffset? StartDate { get; set; }
     DateTimeOffset? EndDate { get; set; }
 
-    void ResetClick(MouseEventArgs e, DateRangePicker picker)
+    async Task ResetClick(MouseEventArgs e, DateRangePicker picker)
     {
         StartDate = null;
         EndDate = null;
         // Close the picker
-        picker.Close();
+        await picker.Close();
         // Fire OnRangeSelectEvent
-        picker.OnRangeSelect.InvokeAsync(new DateRange());
+        await picker.OnRangeSelect.InvokeAsync(new DateRange());
     }
 }
 ````
@@ -160,6 +162,49 @@ services.AddDateRangePicker(config => ..., configName: "CustomConfig");
 <DateRangePicker Config="CustomConfig" />
 ````
 
+A property that is null in the markup takes its value from the config, so `MinDate="null"` does not remove the limit set there.
+`Culture` is `CultureInfo.CurrentCulture` of the user who opens the page, unless the config or the picker sets it.
+
+### Colors
+
+The colors are CSS variables, set them on the page or on any parent of the picker. For example, for a dark page:
+
+````CSS
+:root {
+    --drp-bg: #212529;
+    --drp-color: #f8f9fa;
+    --drp-border: #495057;
+    --drp-muted: #8a9198;
+    --drp-hover-bg: #343a40;
+    --drp-active-bg: #0d6efd;
+    --drp-active-color: #fff;
+    --drp-range-bg: #1c3a5e;
+}
+````
+By default the text has the color of the page and the background is white.
+
+### Keyboard
+
+| Key | Action |
+|-----|--------|
+|Arrow Down in the input|Move to the calendar or to the predefined ranges|
+|Arrows, Home, End|Move over the days|
+|Page Up, Page Down|Previous or next month|
+|Enter, Space|Select a day or a range, press an arrow of the calendar|
+|Escape, Tab out of the picker|Close it the same way as an outside click, see `CloseOnOutsideClick`|
+
+### Good to know
+
+* `StartDate` and `EndDate` work like parameters of other Blazor components: without `@bind-` a render of the parent with another value replaces the selection.
+* `MinDate` and `MaxDate` limit days, their time is ignored. They do not change the predefined `Ranges`.
+* `DaysEnabledFunctionAsync` and `CustomDateFunction` are called for every visible day, one after another, on each update of the calendars. Load the data in `OnMonthChangedAsync` and only look it up in these functions.
+* In the 12-hour mode the hours returned by `TimeEnabledFunction` are 1-12, the same for AM and PM.
+* The calendars are Gregorian. For a culture with another default calendar set it explicitly:
+````C#
+var culture = new CultureInfo("fa-IR");
+culture.DateTimeFormat.Calendar = new GregorianCalendar();
+````
+
 ## Properties
 
 | Name | Type | DefaultValue |  Description |
@@ -173,7 +218,7 @@ services.AddDateRangePicker(config => ..., configName: "CustomConfig");
 |ShowDropdowns|bool|true|Show year and month select boxes above calendars to jump to a specific month and year.|
 |ShowWeekNumbers|bool|false|Show localized week numbers at the start of each week on the calendars.|
 |ShowISOWeekNumbers|bool|false|Show ISO week numbers at the start of each week on the calendars.|
-|Ranges|Dictionary<string, DateRange>|null|Set predefined date ranges the user can select from. Each key is the label for the range.|
+|Ranges|`Dictionary<string, DateRange>`|null|Set predefined date ranges the user can select from. Each key is the label for the range.|
 |ShowCustomRangeLabel|bool|true|Displays "Custom Range" at the end of the list of predefined ranges, when the ranges option is used. This option will be highlighted whenever the current date range selection does not match one of the predefined ranges. Clicking it will display the calendars to select a new range.|
 |AlwaysShowCalendars|bool|false|Normally, if you use the ranges option to specify pre-defined date ranges, calendars for choosing a custom date range are not shown until the user clicks "Custom Range". When this option is set to true, the calendars for choosing a custom date range are always shown instead.|
 |Opens|SideType enum: Left/Right/Center|Right|Whether the picker appears aligned to the left, to the right, or centered under the HTML element it's attached to.|
@@ -185,21 +230,23 @@ services.AddDateRangePicker(config => ..., configName: "CustomConfig");
 |SingleDatePicker|bool|false|Show only a single calendar to choose one date, instead of a range picker with two calendars. The start and end dates provided to your callback will be the same single date chosen.|
 |AutoApply|bool|false|Hide the apply and cancel buttons, and automatically apply a new date range as soon as two dates are clicked.|
 |LinkedCalendars|bool|false|When enabled, the two calendars displayed will always be for two sequential months (i.e. January and February), and both will be advanced when clicking the left or right arrows above the calendars. When disabled, the two calendars can be individually advanced and display any month/year.|
-|DaysEnabledFunction|Func<DateTimeOffset, bool>|_ => true|A function that is passed each date in the two calendars before they are displayed, and may return true or false to indicate whether that date should be available for selection or not.|
-|DaysEnabledFunctionAsync|Func< DateTimeOffset, Task< bool>>|_ => true|Same as DaysEnabledFunction but with async support.|
-|CustomDateFunction|Func<DateTimeOffset, object>|_ => true|A function to which each date from the calendars is passed before they are displayed, may return a bool value indicates whether the string will be added to the cell, or a string with CSS class name to add to that date's calendar cell. May return string, bool, Task<string>, Task<bool>|
+|DaysEnabledFunction|`Func<DateTimeOffset, bool>`|null, all days are enabled|A function that is passed each date in the two calendars before they are displayed, and may return true or false to indicate whether that date should be available for selection or not.|
+|DaysEnabledFunctionAsync|`Func<DateTimeOffset, Task<bool>>`|null, all days are enabled|Same as DaysEnabledFunction but with async support.|
+|CustomDateFunction|`Func<DateTimeOffset, object>`|`_ => false`|A function to which each date from the calendars is passed before they are displayed, may return a bool value indicates whether `CustomDateClass` will be added to the cell, or a string with CSS class name to add to that date's calendar cell. May return `string`, `bool`, `Task<string>`, `Task<bool>`|
 |CustomDateClass|string|string.Empty|String of CSS class name to apply to that custom date's calendar cell.|
 |ApplyLabel|string|"Apply"|Apply button text.|
 |CancelLabel|string|"Cancel"|Cancel button text.|
-|CustomRangeLabel|string|"Custom range"|Custom range label at the end of the list of predefined ranges.|
+|CustomRangeLabel|string|"Custom Range"|Custom range label at the end of the list of predefined ranges.|
+|MonthLabel, YearLabel, HourLabel, MinuteLabel, SecondLabel, AmPmLabel|string|"Month", "Year", "Hour", "Minute", "Second", "AM/PM"|Names of the select boxes for screen readers.|
 |DateFormat|string|CultureInfo.DateTimeFormat.ShortDatePattern|Enforces the desired format for formatting the date, ignoring the settings of the current CultureInfo.|
 |Config|string|null|Name of the named configuration to use with this picker instance.|
 |ShowOnlyOneCalendar|bool|false|Show only one calendar in the picker instead of two calendars.|
 |CloseOnOutsideClick|bool|true|Whether the picker should close on outside click.|
 |AutoAdjustCalendars|bool|true|Whether the picker should pick the months based on selected range.|
-|PickerTemplate|RenderFragment<DateRangePicker>|null|Custom input field template|
-|ButtonsTemplate|RenderFragment<DateRangePicker>|null|Custom picker buttons template|
-|DayTemplate|RenderFragment<CalendarItem>|null|Custom day cell template|
+|PickerTemplate|`RenderFragment<DateRangePicker>`|null|Custom input field template|
+|ButtonsTemplate|`RenderFragment<DateRangePicker>`|null|Custom picker buttons template|
+|DayTemplate|`RenderFragment<CalendarItem>`|null|Custom day cell template|
+|Container|PickerContainer|null|Place where the popup is rendered, for example at the end of the page, if a parent of the input cuts or moves it. One picker per container.|
 |Inline|bool|false|Inline mode if true.|
 |ResetOnClear|bool|true|Whether the picker should set dates to null when the user clears the input.|
 |TimePicker|bool|false|Adds select boxes to choose times in addition to dates.|
@@ -208,13 +255,15 @@ services.AddDateRangePicker(config => ..., configName: "CustomConfig");
 |TimePickerSeconds|bool|false|Show seconds in the timePicker.|
 |InitialStartTime|TimeSpan|TimeSpan.Zero|Initial start time value to show in the picker before any date selected|
 |InitialEndTime|TimeSpan|TimeSpan.FromDays(1).AddTicks(-1)|Initial end time value to show in the picker before any date selected|
-|TimeEnabledFunction|Func<DateTimeOffset?, Task<TimeSettings>>|null|Returns time available for selection.|
+|TimeEnabledFunction|`Func<DateTimeOffset?, Task<TimeSettings>>`|null|Returns time available for selection.|
 |FirstDayOfWeek|DayOfWeek?|Depends on Culture|The day of the week to start from.|
-|CustomDayNames|List<string>|null|List of 7 day names to be displayed instead of those defined in the Culture.|
+|CustomDayNames|`List<string>`|null|List of 7 day names to be displayed instead of those defined in the Culture.|
 |WeekAbbreviation|string|string.Empty|The text to display on the week number heading.|
 |CustomParseFunction|DateParsingDelegate|null|Custom function to parse the text typed into the input.|
 |Prerender|bool|true|Render the picker html before it is opened. When false, it is rendered on the first opening.|
 |Id|string|New Guid|The `id` attribute of the input field.|
+|Name|string|null|The `name` attribute of the input field. In a config it is the name of the config.|
+|Attributes|`Dictionary<string, object>`|null|Attributes of the input field, all unknown attributes of the tag are collected here.|
 
 ## Events
 
@@ -239,7 +288,7 @@ services.AddDateRangePicker(config => ..., configName: "CustomConfig");
 |Open|Show picker popup.|
 |Close|Close picker popup.|
 |Toggle|Toggle picker popup state.|
-|Reset|Rest picker.|
+|Reset|Clear the selection.|
 |virtual InvokeClickOutside|A JSInvocable callback to handle outside click. When inherited can be overridden to modify outside click closing behavior.|
 
 ## Types
@@ -254,13 +303,47 @@ public class DateRange
 ````
 
 >Note:
->DateRange Start and End is in local timezone.
+>DateRange Start and End is in local timezone. On Blazor Server it is the time zone of the server, "today" is taken from there too.
 >
 >The Start property is the start of a selected day (dateTime.Date).
 >
 >The End property is the end of a selected day (dateTime.Date.AddDays(1).AddTicks(-1)).
 
 ## Changelog
+
+### 6.4.0
+
+New:
+
+1. Keyboard navigation and ARIA roles, names and states
+2. CSS variables for the colors, see [Colors](#colors)
+3. The popup opens on the other side of the input when it only fits there
+4. The package contains XML documentation and this readme, is marked as compatible with trimming and AOT, its symbols are published too
+
+Fixed:
+
+1. Dates: limits, highlighting and `MaxSpan` were off by a day in some time zones, 01/01/0001 and 31/12/9999 could not be selected
+2. Typed dates: formats with dashes were not parsed, `MinDate`, `MaxDate`, spans and disabled days were not checked in all cases
+3. Time: the end could be before the start on the same day, cancel did not restore the time, wrong values with a custom `TimeEnabledFunction`
+4. Popup: `Open`, `Close` and `Toggle` called from code did not update the picker, the popup stayed at the old place when its size changed, a click on the focused input did not open it again
+5. Removed pickers did not release their script handlers and stayed in `PickerContainer`
+6. Calendars mixed months or stayed in the loading state when an asynchronous handler was slow or failed, asynchronous day functions together with week numbers threw an exception
+7. A property set to null by the parent caused an exception or lost its default value on the second render
+8. ISO week numbers when the week does not start on Monday
+
+Changed behavior, please check if you rely on it:
+
+1. Exceptions of your handlers for a click on a day, a change of month, year or time are not hidden any more, they reach `ErrorBoundary`
+2. The culture of a config is the current culture of the user, not the one the application was started with. Set `Culture` in the config to keep it fixed
+3. A picker without `Config` uses the config without a name, if there is one
+4. In the single date mode `OnSelectionStart` is raised for every date and `OnSelectionEnd` is not raised
+5. `OnMonthChanged` is not raised for a month that has already been replaced by the next one
+6. Typed dates that are disabled are ignored
+7. `ChosenLabel` is "Custom Range" when the selected dates do not match any of the `Ranges`
+8. Tab out of the picker closes it like an outside click
+9. The picker implements `IAsyncDisposable`. A derived class with its own `DisposeAsync` should call `base.DisposeAsync()`
+10. `DayTemplate` is not called for the cells after 31/12/9999 and before 01/01/0001
+11. On net10 `Microsoft.Extensions.Validation` 10.0.16 is required, on net7 `Microsoft.AspNetCore.Components.Web` 7.0.14, the older versions have known vulnerabilities. If restore reports NU1605, raise the version of the package it names
 
 ### 6.3.0
 

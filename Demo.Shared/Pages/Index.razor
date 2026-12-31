@@ -19,24 +19,12 @@
 <h3><span class="bd-content-title">CSS</span></h3>
 
 <p>
-    Then Copy-paste the stylesheet
-    <code class="language-plaintext highlighter-rouge">&lt;link&gt;</code>
-    into your <code class="language-plaintext highlighter-rouge">&lt;head&gt;</code>
-    to load CSS. For complex implementations, custom CSS may be necessary.
+    The styles of the picker are a part of the isolated styles of your application. Make sure the
+    <code class="language-plaintext highlighter-rouge">&lt;head&gt;</code>
+    of your page has a link to them, replace {ASSEMBLY NAME} with the name of your project. The script is loaded automatically.
 </p>
 
 <Example Text="@Css" />
-
-<h3><span class="bd-content-title">JS</span></h3>
-
-<p>
-    This library require the use of JavaScript for popup positioning and outside click handling. Place the following
-    <code class="language-plaintext highlighter-rouge">&lt;script&gt;</code>
-    near the end of your _Host.cshtml (or index.html for Blazor WebAssembly) pages, right before the closing
-    <code class="language-plaintext highlighter-rouge">&lt;/body&gt;</code>.
-</p>
-
-<Example Text="@Js" />
 
 <h3>Using directive</h3>
 
@@ -58,7 +46,6 @@
 </p>
 
 @code {
-    private string Css = "<link rel=\"stylesheet\" href=\"_content/BlazorDateRangePicker/daterangepicker.min.css\" />";
-    private string Js = "<script src=\"_content/BlazorDateRangePicker/clickAndPositionHandler.js\"></script>";
+    private string Css = "<link href=\"{ASSEMBLY NAME}.styles.css\" rel=\"stylesheet\">";
     private string Import = "@using BlazorDateRangePicker";
 }
