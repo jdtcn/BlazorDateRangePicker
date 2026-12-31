@@ -12,6 +12,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -59,6 +60,8 @@ namespace BlazorDateRangePicker
                         combined[attr.Key] = attr.Value;
                     }
                 }
+
+                if (!string.IsNullOrEmpty(Name)) combined["name"] = Name;
 
                 if (Attributes != null)
                 {
@@ -186,52 +189,138 @@ namespace BlazorDateRangePicker
 
         protected override void OnInitialized()
         {
-            var configs = ServiceProvider.GetServices<DateRangePickerConfig>();
-            var config = configs?.FirstOrDefault();
-            if (!string.IsNullOrEmpty(Config) && configs.Any(c => c.Name == Config))
-            {
-                config = configs.First(c => c.Name == Config);
-            }
+            var configs = ServiceProvider.GetServices<DateRangePickerConfig>().ToList();
+            _config = (string.IsNullOrEmpty(Config) ? null : configs.Find(c => c.Name == Config))
+                ?? configs.Find(c => string.IsNullOrEmpty(c.Name))
+                ?? configs.FirstOrDefault()
+                ?? new DateRangePickerConfig();
 
-            config ??= new DateRangePickerConfig();
-            config.CopyProperties(this);
+            _config.CopyProperties(this);
+            ConfigAttributes = _config.Attributes;
 
-            ConfigAttributes = config.Attributes;
+            _defaultAutoApply = _config.AutoApply ?? (SingleDatePicker == true && TimePicker == false ? true : null);
+            _defaultShowOnlyOneCalendar = _config.ShowOnlyOneCalendar ?? (SingleDatePicker == true ? true : null);
+            ApplyDefaults();
 
-            if (string.IsNullOrEmpty(DateFormat))
-            {
-                DateFormat = Culture.DateTimeFormat.ShortDatePattern;
-            }
-
-            if (!TimePicker24Hour.HasValue)
-            {
-                TimePicker24Hour = !Culture.DateTimeFormat.LongTimePattern.EndsWith("tt");
-            }
-
-            StartTime = TStartDate.HasValue
-                ? TStartDate.Value.TimeOfDay
-                : InitialStartTime ?? TimeSpan.Zero;
-
-            EndTime = TEndDate.HasValue
-                ? TEndDate.Value.TimeOfDay
-                : InitialEndTime ?? TimeSpan.FromDays(1).Add(TimeSpan.FromTicks(-1));
-
-            if (SingleDatePicker == true && TimePicker == false && !AutoApply.HasValue) AutoApply = true;
-            if (SingleDatePicker == true && !ShowOnlyOneCalendar.HasValue) ShowOnlyOneCalendar = true;
-
-            if (!FirstDayOfWeek.HasValue)
-            {
-                FirstDayOfWeek = Culture.DateTimeFormat.FirstDayOfWeek;
-            }
+            // Dates from the config do not pass through SetParametersAsync.
+            // Their time is used when it is specified, midnight means a date without time.
+            TStartDate ??= AddDefaultTime(StartDate, InitialStartTime ?? TimeSpan.Zero);
+            TEndDate ??= AddDefaultTime(EndDate, InitialEndTime ?? EndOfDay);
+            if (TStartDate.HasValue) TStartDate = ToLocal(TStartDate.Value.DateTime);
+            if (TEndDate.HasValue) TEndDate = ToLocal(TEndDate.Value.DateTime);
+            if (SingleDatePicker == true) TEndDate = TStartDate;
+            SyncTimes();
 
             if (Inline == true) Prerender = true;
             Render = Prerender == true;
 
             LeftCalendar = new CalendarType(this, SideType.Left);
             RightCalendar = new CalendarType(this, SideType.Right);
+        }
 
-            TStartDate = StartDate?.Date.Add(StartTime);
-            TEndDate = EndDate?.Date.Add(EndTime);
+        private static readonly TimeSpan EndOfDay = TimeSpan.FromDays(1) - TimeSpan.FromTicks(1);
+
+        private DateRangePickerConfig _config;
+        private bool? _defaultAutoApply;
+        private bool? _defaultShowOnlyOneCalendar;
+
+        // Culture the format, clock and first day were taken from, and which of them were
+        private CultureInfo _appliedCulture;
+        private bool _cultureFormat;
+        private bool _cultureClock;
+        private bool _cultureFirstDay;
+
+        /// <summary>
+        /// A parent that passes null sets the property to null on every render, not only on the first one.
+        /// Dates, limits, ranges and functions are not listed here: null is a value for them.
+        /// </summary>
+        private void ApplyDefaults()
+        {
+            ButtonClasses ??= _config.ButtonClasses;
+            ApplyButtonClasses ??= _config.ApplyButtonClasses;
+            CancelButtonClasses ??= _config.CancelButtonClasses;
+            ApplyLabel ??= _config.ApplyLabel;
+            CancelLabel ??= _config.CancelLabel;
+            CustomRangeLabel ??= _config.CustomRangeLabel;
+            WeekAbbreviation ??= _config.WeekAbbreviation;
+
+            AlwaysShowCalendars ??= _config.AlwaysShowCalendars;
+            AutoAdjustCalendars ??= _config.AutoAdjustCalendars;
+            CloseOnOutsideClick ??= _config.CloseOnOutsideClick;
+            Inline ??= _config.Inline;
+            LinkedCalendars ??= _config.LinkedCalendars;
+            Prerender ??= _config.Prerender;
+            ResetOnClear ??= _config.ResetOnClear;
+            ShowCustomRangeLabel ??= _config.ShowCustomRangeLabel;
+            ShowDropdowns ??= _config.ShowDropdowns;
+            ShowISOWeekNumbers ??= _config.ShowISOWeekNumbers;
+            ShowWeekNumbers ??= _config.ShowWeekNumbers;
+            SingleDatePicker ??= _config.SingleDatePicker;
+            TimePicker ??= _config.TimePicker;
+            TimePickerIncrement ??= _config.TimePickerIncrement;
+            TimePickerSeconds ??= _config.TimePickerSeconds;
+            AutoApply ??= _defaultAutoApply;
+            ShowOnlyOneCalendar ??= _defaultShowOnlyOneCalendar;
+
+            Opens ??= _config.Opens ?? SideType.Right;
+            Drops ??= _config.Drops ?? DropsType.Down;
+            CustomDateFunction ??= _config.CustomDateFunction;
+            Culture ??= _config.Culture;
+
+            var cultureChanged = !ReferenceEquals(Culture, _appliedCulture);
+            _appliedCulture = Culture;
+
+            if (string.IsNullOrEmpty(DateFormat) || (_cultureFormat && cultureChanged))
+            {
+                _cultureFormat = string.IsNullOrEmpty(_config.DateFormat);
+                DateFormat = _cultureFormat ? Culture.DateTimeFormat.ShortDatePattern : _config.DateFormat;
+            }
+
+            if (TimePicker24Hour == null || (_cultureClock && cultureChanged))
+            {
+                _cultureClock = _config.TimePicker24Hour == null;
+                TimePicker24Hour = _config.TimePicker24Hour ?? !Uses12HourClock(Culture);
+            }
+
+            if (FirstDayOfWeek == null || (_cultureFirstDay && cultureChanged))
+            {
+                _cultureFirstDay = _config.FirstDayOfWeek == null;
+                FirstDayOfWeek = _config.FirstDayOfWeek ?? Culture.DateTimeFormat.FirstDayOfWeek;
+            }
+        }
+
+        /// <summary>
+        /// "h" is the hour of a 12-hour clock, quoted and escaped characters are plain text.
+        /// The position or presence of AM/PM says nothing: ko-KR has it first, my-MM has it with a 24-hour clock.
+        /// </summary>
+        private static bool Uses12HourClock(CultureInfo culture) =>
+            Regex.Replace(culture.DateTimeFormat.LongTimePattern, @"'[^']*'|""[^""]*""|\\.", string.Empty).Contains('h');
+
+        private static DateTimeOffset? AddDefaultTime(DateTimeOffset? date, TimeSpan time) =>
+            date?.TimeOfDay == TimeSpan.Zero ? ToLocal(date.Value.Date.Add(time)) : date;
+
+        /// <summary>
+        /// The first and the last supported days may not exist in the local time zone, they get the zero offset
+        /// </summary>
+        private static DateTimeOffset ToLocal(DateTime date)
+        {
+            try
+            {
+                return new DateTimeOffset(date);
+            }
+            catch (ArgumentOutOfRangeException)
+            {
+                return new DateTimeOffset(date, TimeSpan.Zero);
+            }
+        }
+
+        /// <summary>
+        /// Shows the time of the selected dates in the time pickers
+        /// </summary>
+        private void SyncTimes()
+        {
+            StartTime = TStartDate?.TimeOfDay ?? InitialStartTime ?? TimeSpan.Zero;
+            EndTime = TEndDate?.TimeOfDay ?? InitialEndTime ?? EndOfDay;
         }
 
         protected override Task OnAfterRenderAsync(bool firstRender)
@@ -242,6 +331,8 @@ namespace BlazorDateRangePicker
 
         public override async Task SetParametersAsync(ParameterView parameters)
         {
+            var (previousStart, previousEnd) = (TStartDate, TEndDate);
+
             if (parameters.TryGetValue(nameof(EndDate), out DateTimeOffset? endDate) && endDate != EndDate)
             {
                 TEndDate = endDate;
@@ -258,27 +349,26 @@ namespace BlazorDateRangePicker
                 }
             }
 
-            if (parameters.TryGetValue(nameof(Culture), out CultureInfo culture))
+            // Before the initialization the dates and times are set by OnInitialized
+            if (_config != null)
             {
-                if (!parameters.TryGetValue(nameof(DateFormat), out string _))
-                    DateFormat = culture.DateTimeFormat.ShortDatePattern;
-                if (!parameters.TryGetValue(nameof(TimePicker24Hour), out bool? _))
-                    TimePicker24Hour = !culture.DateTimeFormat.LongTimePattern.EndsWith("tt");
-                if (!parameters.TryGetValue(nameof(FirstDayOfWeek), out DayOfWeek? _))
-                    FirstDayOfWeek = culture.DateTimeFormat.FirstDayOfWeek;
+                if (TStartDate.HasValue && TStartDate != previousStart) StartTime = TStartDate.Value.TimeOfDay;
+                if (TEndDate.HasValue && TEndDate != previousEnd) EndTime = TEndDate.Value.TimeOfDay;
             }
 
-            if (LeftCalendar != null && RightCalendar != null && FirstDayOfWeek.HasValue && LeftCalendar.FirstDayOfWeek != FirstDayOfWeek)
-            {
-                LeftCalendar.FirstDayOfWeek = FirstDayOfWeek.Value;
-                RightCalendar.FirstDayOfWeek = FirstDayOfWeek.Value;
-            }
+            // Values passed by the parent do not follow the culture
+            if (parameters.TryGetValue(nameof(DateFormat), out string _)) _cultureFormat = false;
+            if (parameters.TryGetValue(nameof(TimePicker24Hour), out bool? _)) _cultureClock = false;
+            if (parameters.TryGetValue(nameof(FirstDayOfWeek), out DayOfWeek? _)) _cultureFirstDay = false;
 
             await base.SetParametersAsync(parameters);
         }
 
         protected override async Task OnParametersSetAsync()
         {
+            ApplyDefaults();
+            LeftCalendar.FirstDayOfWeek = RightCalendar.FirstDayOfWeek = FirstDayOfWeek.Value;
+
             if (TimePicker == true && AutoApply == true) AutoApply = false;
             await RecalculateAsync();
         }
@@ -585,25 +675,9 @@ namespace BlazorDateRangePicker
         {
             var time = TimePicker == true
                 ? startTime ? StartTime : EndTime
-                : startTime ? TimeSpan.Zero : TimeSpan.FromDays(1).Add(TimeSpan.FromTicks(-1));
+                : startTime ? TimeSpan.Zero : EndOfDay;
 
-            var isFirstDay = date.Day == 1 && date.Year == 0001 && date.Month == 1;
-            var isLastDay = date.Day == 31 && date.Year == 9999 && date.Month == 12;
-
-            if (isFirstDay)
-            {
-                var offset = new DateTimeOffset(date.Date.AddDays(1)).Offset;
-                return date.Date.Add(time < offset ? time + offset : time);
-            }
-            else if (isLastDay)
-            {
-                var offset = new DateTimeOffset(date.Date.AddDays(-1)).Offset;
-                return date.Date.Add(time - offset > TimeSpan.FromDays(1) ? time + offset : time);
-            }
-            else
-            {
-                return date.Date.Add(time);
-            }
+            return ToLocal(date.Date.Add(time));
         }
 
         private async Task OnHoverDate(DateTimeOffset date)
@@ -656,13 +730,7 @@ namespace BlazorDateRangePicker
 
             if (Visible) return;
 
-            StartTime = TStartDate.HasValue
-                ? TStartDate.Value.TimeOfDay
-                : InitialStartTime ?? TimeSpan.Zero;
-
-            EndTime = TEndDate.HasValue
-                ? TEndDate.Value.TimeOfDay
-                : InitialEndTime ?? TimeSpan.FromDays(1).Add(TimeSpan.FromTicks(-1));
+            SyncTimes();
 
             var selectedRange = Ranges?.FirstOrDefault(r =>
                 r.Value.Start.Date == TStartDate?.Date &&

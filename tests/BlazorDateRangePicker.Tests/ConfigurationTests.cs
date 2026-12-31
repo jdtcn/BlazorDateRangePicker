@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace BlazorDateRangePicker.Tests;
@@ -51,6 +52,135 @@ public class ConfigurationTests : PickerTestBase
         var cut = Render<DateRangePicker>(p => p.Add(x => x.Config, name));
 
         Assert.Equal(expected, cut.Find(".applyBtn").TextContent);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("missing")]
+    public void Unnamed_config_is_the_default_one(string name)
+    {
+        Services.AddDateRangePicker(c => c.ApplyLabel = "Named", "special");
+        Services.AddDateRangePicker(c => c.ApplyLabel = "Default");
+
+        var cut = Render<DateRangePicker>(p => p.Add(x => x.Config, name));
+
+        Assert.Equal("Default", cut.Find(".applyBtn").TextContent);
+    }
+
+    [Fact]
+    public void Config_name_can_be_set_as_a_property()
+    {
+        Services.AddDateRangePicker(c => c.ApplyLabel = "One");
+        Services.AddDateRangePicker(c => { c.Name = "second"; c.ApplyLabel = "Two"; });
+
+        Assert.Equal("Two", Render<DateRangePicker>(p => p.Add(x => x.Config, "second")).Find(".applyBtn").TextContent);
+    }
+
+    [Fact]
+    public void Name_is_the_attribute_of_the_input()
+    {
+        Services.AddDateRangePicker(_ => { }, "config");
+
+        Assert.Equal("period", Render<DateRangePicker>(p => p.Add(x => x.Name, "period")).Find("input").GetAttribute("name"));
+        Assert.False(Render<DateRangePicker>(p => p.Add(x => x.Config, "config")).Find("input").HasAttribute("name"));
+    }
+
+    [Fact]
+    public void Config_follows_the_culture_of_the_user()
+    {
+        // Registered at startup, used by requests with their own cultures
+        CultureInfo inConfigure = null;
+        Services.AddDateRangePicker(c => inConfigure = c.Culture);
+        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("de-DE");
+
+        var picker = RenderMay().Instance;
+
+        Assert.Equal("en-US", inConfigure.Name);
+        Assert.Equal("de-DE", picker.Culture.Name);
+        Assert.Equal("10.05.2024 - 20.05.2024", picker.FormattedRange);
+        Assert.Equal(DayOfWeek.Monday, picker.FirstDayOfWeek);
+        Assert.True(picker.TimePicker24Hour);
+    }
+
+    [Fact]
+    public void Culture_from_config_is_kept()
+    {
+        Services.AddDateRangePicker(c => c.Culture = CultureInfo.GetCultureInfo("fr-FR"));
+
+        Assert.Equal("fr-FR", Render<DateRangePicker>().Instance.Culture.Name);
+    }
+
+    [Fact]
+    public void Culture_parameter_does_not_override_the_config()
+    {
+        Services.AddDateRangePicker(c => { c.DateFormat = "yyyy.MM.dd"; c.FirstDayOfWeek = DayOfWeek.Saturday; c.TimePicker24Hour = false; });
+        var cut = RenderMay(p => p.Add(x => x.Culture, CultureInfo.GetCultureInfo("de-DE")));
+        AssertConfigIsUsed();
+
+        cut.Render(p => p.Add(x => x.Culture, CultureInfo.GetCultureInfo("fr-FR")));
+        AssertConfigIsUsed();
+
+        void AssertConfigIsUsed()
+        {
+            Assert.Equal("2024.05.10 - 2024.05.20", cut.Instance.FormattedRange);
+            Assert.Equal(DayOfWeek.Saturday, cut.Instance.FirstDayOfWeek);
+            Assert.False(cut.Instance.TimePicker24Hour);
+        }
+    }
+
+    public static TheoryData<string> OptionalParameters =>
+    [
+        nameof(DateRangePicker.Opens), nameof(DateRangePicker.Drops), nameof(DateRangePicker.Culture),
+        nameof(DateRangePicker.FirstDayOfWeek), nameof(DateRangePicker.DateFormat), nameof(DateRangePicker.ApplyLabel),
+        nameof(DateRangePicker.TimePicker24Hour), nameof(DateRangePicker.ShowDropdowns),
+        nameof(DateRangePicker.CloseOnOutsideClick), nameof(DateRangePicker.TimePickerIncrement)
+    ];
+
+    // A component that wraps the picker passes its own optional parameters, null when they are not set
+    [Theory]
+    [MemberData(nameof(OptionalParameters))]
+    public void Null_means_the_default_value_on_every_render(string name)
+    {
+        var property = typeof(DateRangePicker).GetProperty(name);
+        var expected = property.GetValue(RenderMay().Instance);
+        var cut = RenderMay(p => p.TryAdd<object>(name, null));
+        Assert.Equal(expected, property.GetValue(cut.Instance));
+
+        cut.Render(p =>
+        {
+            p.TryAdd<object>(name, null);
+            p.Add(x => x.StartDate, D(2024, 5, 11));
+        });
+
+        Assert.Equal(expected, property.GetValue(cut.Instance));
+        Assert.Equal("5/11/2024 - 5/20/2024", cut.Find("input").GetAttribute("value"));
+    }
+
+    [Fact]
+    public void MaxDate_can_be_cleared()
+    {
+        var cut = RenderMay(p => p.Add(x => x.MaxDate, D(2024, 5, 25)));
+
+        cut.Render(p => p.Add(x => x.MaxDate, null));
+
+        Assert.Contains("available", Day(cut, 26).ClassList);
+    }
+
+    [Theory]
+    [InlineData(9, 30, 17, 0, "09:30:00", "17:00:00")]
+    [InlineData(0, 0, 0, 0, "00:00:00", "23:59:59.9999999")]
+    public void Time_of_dates_in_config_is_used(int startHour, int startMinute, int endHour, int endMinute, string start, string end)
+    {
+        Services.AddDateRangePicker(c =>
+        {
+            c.TimePicker = true;
+            c.StartDate = D(2024, 5, 10, startHour, startMinute);
+            c.EndDate = D(2024, 5, 11, endHour, endMinute);
+        });
+
+        var picker = Render<DateRangePicker>().Instance;
+
+        Assert.Equal((D(2024, 5, 10) + TimeSpan.Parse(start), D(2024, 5, 11) + TimeSpan.Parse(end)), (picker.TStartDate, picker.TEndDate));
     }
 
     [Fact]

@@ -20,7 +20,7 @@ namespace BlazorDateRangePicker
         {
             ArgumentNullException.ThrowIfNull(configuration);
 
-            configuration.Name = configName;
+            if (configName != null) configuration.Name = configName;
             services.AddSingleton(configuration);
             return services;
         }

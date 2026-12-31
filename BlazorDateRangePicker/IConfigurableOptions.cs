@@ -15,7 +15,8 @@ namespace BlazorDateRangePicker
     internal interface IConfigurableOptions
     {
         /// <summary>
-        /// Unique name of the configuration
+        /// For a configuration: its unique name, see the Config parameter of the picker.
+        /// For a picker: the name attribute of the input.
         /// </summary>
         public string Name { get; set; }
 

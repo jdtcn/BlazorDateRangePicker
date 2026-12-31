@@ -48,7 +48,8 @@ public class CopyPropertiesGenerator : IIncrementalGenerator
 
         foreach (var member in classSymbol.GetMembers())
         {
-            if (member is IPropertySymbol property && property.SetMethod != null)
+            // The name of a config is not the name attribute of the input
+            if (member is IPropertySymbol property && property.SetMethod != null && property.Name != "Name")
             {
                 properties.Add(property.Name);
             }

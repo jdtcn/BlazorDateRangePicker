@@ -41,6 +41,19 @@ public class TimeZoneTests : PickerTestBase
 
     [Theory]
     [MemberData(nameof(Offsets))]
+    public void First_and_last_supported_dates_can_be_passed(int offset)
+    {
+        SetLocalOffset(offset);
+
+        var picker = Render<DateRangePicker>(p => p
+            .Add(x => x.StartDate, DateTimeOffset.MinValue)
+            .Add(x => x.EndDate, DateTimeOffset.MaxValue)).Instance;
+
+        Assert.Equal((DateTime.MinValue, DateTime.MaxValue), (picker.TStartDate?.DateTime, picker.TEndDate?.DateTime));
+    }
+
+    [Theory]
+    [MemberData(nameof(Offsets))]
     public void Span_limits_do_not_depend_on_the_offset(int offset)
     {
         SetLocalOffset(offset);

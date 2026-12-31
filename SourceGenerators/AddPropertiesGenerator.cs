@@ -76,6 +76,9 @@ namespace BlazorDateRangePicker
             var typeName = member.Type.ToDisplayString();
             var propertyName = member.Name;
 
+            // The config declares this one itself, its default is not a constant
+            if (!addParameterAttribute && propertyName == "Culture") continue;
+
             propertiesBuilder.AppendLine();
             // Add XML documentation if available
             var xmlDocumentation = member.GetDocumentationCommentXml();

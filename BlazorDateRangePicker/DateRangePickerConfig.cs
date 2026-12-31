@@ -4,10 +4,24 @@
 * @license: Licensed under the MIT license. See http://www.opensource.org/licenses/mit-license.php
 */
 
+using System.Globalization;
+
 namespace BlazorDateRangePicker
 {
     public partial class DateRangePickerConfig : IConfigurableOptions
     {
+        private CultureInfo _culture;
+
+        /// <summary>
+        /// Specify the culture to display dates and text in. Default is CultureInfo.CurrentCulture at the time
+        /// a picker is created: the config is shared by all users, their cultures may differ.
+        /// </summary>
+        public CultureInfo Culture
+        {
+            get => _culture ?? CultureInfo.CurrentCulture;
+            set => _culture = value;
+        }
+
         public DateRangePickerConfig()
         {
             // Set default values
@@ -30,7 +44,6 @@ namespace BlazorDateRangePicker
             Prerender = true;
             TimePickerIncrement = 1;
 
-            Culture = System.Globalization.CultureInfo.CurrentCulture;
             Opens = SideType.Right;
             Drops = DropsType.Down;
 

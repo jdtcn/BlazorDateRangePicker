@@ -136,9 +136,26 @@ public class TimePickerTests : PickerTestBase
         Assert.Equal(expected, Render<DateRangePicker>().Instance.TimePicker24Hour);
     }
 
+    [Fact]
+    public void Time_follows_the_dates_changed_by_the_parent()
+    {
+        var cut = RenderTime(p => p.Add(x => x.Inline, true));
+
+        cut.Render(p => p.Add(x => x.StartDate, D(2024, 5, 3, 15, 20)));
+
+        Assert.Equal(("15", "20"), (Selected(cut, ".left .hourselect"), Selected(cut, ".left .minuteselect")));
+        ClickDay(cut, 12);
+        Assert.Equal(D(2024, 5, 12, 15, 20), cut.Instance.TStartDate);
+    }
+
+    // AM/PM comes first in ko-KR and zh-TW, my-MM shows it with a 24-hour clock, "h" is quoted text in fr-CA
     [Theory]
     [InlineData("en-US", false)]
     [InlineData("de-DE", true)]
+    [InlineData("ko-KR", false)]
+    [InlineData("zh-TW", false)]
+    [InlineData("my-MM", true)]
+    [InlineData("fr-CA", true)]
     public void Clock_format_follows_the_Culture_parameter(string name, bool expected) =>
         Assert.Equal(expected, Render<DateRangePicker>(p => p
             .Add(x => x.Culture, CultureInfo.GetCultureInfo(name))).Instance.TimePicker24Hour);

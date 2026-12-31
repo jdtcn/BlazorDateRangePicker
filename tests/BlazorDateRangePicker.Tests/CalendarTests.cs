@@ -39,9 +39,20 @@ public class CalendarTests : PickerTestBase
         var cut = RenderMay(p => p.Add(x => x.FirstDayOfWeek, DayOfWeek.Sunday));
 
         cut.Render(p => p.Add(x => x.FirstDayOfWeek, DayOfWeek.Monday));
-        cut.Render();
 
         Assert.Equal("29", Texts(cut, ".left tbody td")[0]);
+    }
+
+    [Fact]
+    public void Culture_can_be_changed_after_render()
+    {
+        var cut = RenderMay(p => p.Add(x => x.Culture, CultureInfo.GetCultureInfo("de-DE")));
+
+        cut.Render(p => p.Add(x => x.Culture, CultureInfo.GetCultureInfo("en-US")));
+
+        Assert.Equal("5/10/2024 - 5/20/2024", cut.Find("input").GetAttribute("value"));
+        Assert.Equal((DayOfWeek.Sunday, false), (cut.Instance.FirstDayOfWeek, cut.Instance.TimePicker24Hour));
+        Assert.Equal("28", Texts(cut, ".left tbody td")[0]);
     }
 
     [Fact]
