@@ -44,27 +44,45 @@ namespace BlazorDateRangePicker
 
         public async Task CalculateCalendar()
         {
-            var version = Layout();
+            Layout();
             var month = Month;
+            var layout = _layout;
+            var current = ++_newest;
+            if (_oldest == 0) _oldest = current;
 
-            foreach (var item in Calendar.SelectMany(row => row).ToList())
+            bool IsActive() => layout == _layout && (current == _newest || current == _oldest);
+
+            try
             {
-                if (item.OutOfRange) continue;
+                foreach (var item in Calendar.SelectMany(row => row).ToList())
+                {
+                    if (item.OutOfRange) continue;
 
-                await UpdateCellClasses(item, month, version);
-                if (version != _version) return;
+                    await UpdateCellClasses(item, month, current, IsActive);
+                    if (!IsActive()) return;
+                }
+            }
+            finally
+            {
+                // The newest calculation makes the older ones unnecessary. If the oldest one completes first, protect the newest one.
+                if (current == _newest) _oldest = 0;
+                else if (current == _oldest) _oldest = _newest;
             }
         }
 
-        // The number of the latest calculation. User functions can be asynchronous.
-        // Thus, an older calculation must not change the cells.
-        private int _version;
+        // User functions can be asynchronous. Thus, a new calculation can start before the previous one completes.
+        // Only the newest and the oldest calculation continue. The oldest one must complete.
+        // If not, a parent that renders frequently always stops the calculation, and the new days stay disabled.
+        // If the days change, all calculations in progress stop.
+        private int _newest;
+        private int _oldest;
+        private int _layout;
 
         /// <summary>
         /// Puts the dates of the month into the cells and does not wait for user functions.
-        /// After this call, Blazor can render the calendar at any time. This call also stops the calculation in progress.
+        /// After this call, Blazor can render the calendar at any time.
         /// </summary>
-        internal int Layout()
+        internal void Layout()
         {
             var calendar = Calendar ??= [];
             for (var i = calendar.Count; i < 6; i++)
@@ -76,6 +94,7 @@ namespace BlazorDateRangePicker
             if (startDayOffset > 0) startDayOffset -= 7;
             if (DayOfWeek == FirstDayOfWeek) startDayOffset = -7;
 
+            var changed = false;
             int col = 0, row = 0;
             for (var i = 0; i < 42; i++, col++)
             {
@@ -106,13 +125,18 @@ namespace BlazorDateRangePicker
                     // The user cannot select the new date before the user functions return a result.
                     calendar[row][col].Disabled = true;
                     calendar[row][col].ClassNames = "disabled";
+                    changed = true;
                 }
             }
 
-            return ++_version;
+            if (changed)
+            {
+                _layout++;
+                _oldest = 0;
+            }
         }
 
-        private async Task UpdateCellClasses(CalendarItem day, DateTimeOffset month, int version)
+        private async Task UpdateCellClasses(CalendarItem day, DateTimeOffset month, int calculation, Func<bool> isActive)
         {
             var classes = new List<string>();
             var disabled = false;
@@ -208,8 +232,10 @@ namespace BlazorDateRangePicker
                 classes.Add("available");
             }
 
-            if (version != _version) return;
+            // Do not replace the result of a newer calculation.
+            if (!isActive() || day.Calculation > calculation) return;
 
+            day.Calculation = calculation;
             day.Disabled = disabled;
             day.ClassNames = string.Join(" ", classes.Distinct());
         }
@@ -272,5 +298,10 @@ namespace BlazorDateRangePicker
         public string ClassNames { get; set; }
         public bool Disabled { get; set; }
         public bool OutOfRange { get; set; }
+
+        /// <summary>
+        /// The number of the calculation that set Disabled and ClassNames.
+        /// </summary>
+        internal int Calculation { get; set; }
     }
 }

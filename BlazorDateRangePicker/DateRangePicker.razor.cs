@@ -387,20 +387,33 @@ namespace BlazorDateRangePicker
         {
             var (previousStart, previousEnd) = (TStartDate, TEndDate);
 
-            if (parameters.TryGetValue(nameof(EndDate), out DateTimeOffset? endDate) && endDate != EndDate)
+            if (parameters.TryGetValue(nameof(EndDate), out DateTimeOffset? endDate))
             {
-                TEndDate = endDate;
+                if (endDate != EndDate)
+                {
+                    TEndDate = endDate;
+                    // The parent did not change the date. It only rendered. Thus, the apply in progress must not use this date.
+                    if (_applying != null && endDate == _receivedEnd) _applying.KnownEnd = endDate;
+                }
+                _receivedEnd = endDate;
             }
 
-            if (parameters.TryGetValue(nameof(StartDate), out DateTimeOffset? startDate) && startDate != StartDate)
+            if (parameters.TryGetValue(nameof(StartDate), out DateTimeOffset? startDate))
             {
-                TStartDate = startDate;
-                var singleDatePicker = parameters.TryGetValue(nameof(SingleDatePicker), out bool? enabled) && enabled == true;
-                if (SingleDatePicker == true || singleDatePicker)
+                if (startDate != StartDate)
                 {
-                    EndDate = TStartDate;
-                    TEndDate = TStartDate;
+                    TStartDate = startDate;
+                    var onlyRendered = _applying != null && startDate == _receivedStart;
+                    if (onlyRendered) _applying.KnownStart = startDate;
+                    var singleDatePicker = parameters.TryGetValue(nameof(SingleDatePicker), out bool? enabled) && enabled == true;
+                    if (SingleDatePicker == true || singleDatePicker)
+                    {
+                        EndDate = TStartDate;
+                        TEndDate = TStartDate;
+                        if (onlyRendered) _applying.KnownEnd = startDate;
+                    }
                 }
+                _receivedStart = startDate;
             }
 
             // Before the initialization, _config is null. Then OnInitialized sets the dates and times.
@@ -426,6 +439,9 @@ namespace BlazorDateRangePicker
             await base.SetParametersAsync(parameters);
         }
 
+        // The last values from the parent.
+        private DateTimeOffset? _receivedStart;
+        private DateTimeOffset? _receivedEnd;
         private bool? _receivedVisible;
         private bool? _keptVisible;
 
@@ -440,21 +456,16 @@ namespace BlazorDateRangePicker
             await RecalculateAsync();
         }
 
-        private int _recalculation;
-
         /// <summary>
-        /// Updates the two calendars. A new call stops the calculation of the previous call.
+        /// Updates the two calendars.
         /// </summary>
         private async Task RecalculateAsync()
         {
-            var current = ++_recalculation;
-
             // Blazor can render at the first await. Prepare the two calendars before it.
             LeftCalendar.Layout();
             RightCalendar.Layout();
 
             await LeftCalendar.CalculateCalendar();
-            if (current != _recalculation) return;
             await RightCalendar.CalculateCalendar();
         }
 
@@ -517,7 +528,7 @@ namespace BlazorDateRangePicker
 
         public virtual async Task OnTextInput(ChangeEventArgs e)
         {
-            var version = ++_selectionVersion;
+            var version = NextSelectionVersion();
             EditText = e.Value.ToString();
 
             var single = SingleDatePicker == true;
@@ -788,6 +799,8 @@ namespace BlazorDateRangePicker
             {
                 // A canceled task is not an error. Blazor uses the same rule for event handlers.
                 if (task.IsCanceled) return;
+                // Blazor cannot find the ErrorBoundary of a removed component. On Blazor Server, an exception here ends the circuit.
+                if (_disposed) return;
 
 #if NET8_0_OR_GREATER
                 await DispatchExceptionAsync(ex);
@@ -813,7 +826,7 @@ namespace BlazorDateRangePicker
         {
             var previousEnd = EndTime;
 
-            _selectionVersion++;
+            NextSelectionVersion();
             StartTime = start;
             TStartDate = TStartDate.HasValue ? SafeSetStartTime(TStartDate.Value) : null;
             if (SingleDatePicker == true)
@@ -829,7 +842,7 @@ namespace BlazorDateRangePicker
 
         private async Task EndTimeChanged(TimeSpan end)
         {
-            _selectionVersion++;
+            NextSelectionVersion();
             EndTime = end;
             TEndDate = TEndDate.HasValue ? SafeSetEndTime(TEndDate.Value) : null;
             if (SingleDatePicker == true)
@@ -856,7 +869,7 @@ namespace BlazorDateRangePicker
 
         public virtual async Task ClickDate(DateTimeOffset date)
         {
-            _selectionVersion++;
+            NextSelectionVersion();
             HoverDate = null;
             if (SingleDatePicker == true || TEndDate.HasValue || TStartDate == null || date.Date < TStartDate.Value.Date)
             {
@@ -909,38 +922,88 @@ namespace BlazorDateRangePicker
             }
         }
 
+        /// <summary>
+        /// The range of the apply in progress. A newer apply replaces the object, and then the older apply stops.
+        /// </summary>
+        private sealed class AppliedRange(DateTimeOffset? start, DateTimeOffset? end, int version)
+        {
+            public DateTimeOffset? Start = start;
+            public DateTimeOffset? End = end;
+            public readonly int Version = version;
+
+            // The values of TStartDate and TEndDate that are not a change by the application.
+            public DateTimeOffset? KnownStart = start;
+            public DateTimeOffset? KnownEnd = end;
+        }
+
+        private AppliedRange _applying;
+
+        /// <summary>
+        /// The handlers of the application can change the dates of the apply in progress.
+        /// After the next action of the user, TStartDate and TEndDate are the new selection, and the apply does not use them.
+        /// </summary>
+        private void ReadChangesOfHandlers()
+        {
+            if (_applying == null || _applying.Version != _selectionVersion) return;
+            if (TStartDate != _applying.KnownStart) _applying.Start = _applying.KnownStart = TStartDate;
+            if (TEndDate != _applying.KnownEnd) _applying.End = _applying.KnownEnd = TEndDate;
+        }
+
+        private int NextSelectionVersion()
+        {
+            ReadChangesOfHandlers();
+            return ++_selectionVersion;
+        }
+
         public async Task ClickApply(MouseEventArgs e)
         {
-            // The parent can render between the events and pass its old dates again. Thus, keep the dates.
-            var version = ++_selectionVersion;
-            var (start, end) = (TStartDate, TEndDate);
-
-            await Close();
-
-            // An OnClosed handler can change the dates. But if the user opened the popup again and started a new selection, do not use it.
-            if (version == _selectionVersion) (start, end) = (TStartDate, TEndDate);
-
-            StartDate = start;
-            await StartDateChanged.InvokeAsync(start);
-
-            EndDate = end;
-            await EndDateChanged.InvokeAsync(end);
-
-            if (start.HasValue && end.HasValue)
+            // The parent can render between the events and pass its old dates again. Thus, keep the dates in a different object.
+            var version = NextSelectionVersion();
+            var range = _applying = new AppliedRange(TStartDate, TEndDate, version);
+            try
             {
-                await OnRangeSelect.InvokeAsync(new DateRange
+                await Close();
+                if (range != _applying) return;
+
+                ReadChangesOfHandlers();
+                StartDate = range.Start;
+                await StartDateChanged.InvokeAsync(range.Start);
+                if (range != _applying) return;
+
+                ReadChangesOfHandlers();
+                EndDate = range.End;
+                await EndDateChanged.InvokeAsync(range.End);
+                if (range != _applying) return;
+
+                ReadChangesOfHandlers();
+                if (range.Start.HasValue && range.End.HasValue)
                 {
-                    Start = start.Value,
-                    End = end.Value
-                });
+                    await OnRangeSelect.InvokeAsync(new DateRange
+                    {
+                        Start = range.Start.Value,
+                        End = range.End.Value
+                    });
+                }
+            }
+            finally
+            {
+                if (range == _applying) _applying = null;
             }
         }
 
         public async Task ClickCancel(MouseEventArgs e)
         {
-            _selectionVersion++;
-            TStartDate = StartDate;
-            TEndDate = SingleDatePicker == true ? StartDate : EndDate;
+            NextSelectionVersion();
+            if (_applying != null)
+            {
+                // The parent gets the dates of the apply in progress. Thus, go back to these dates.
+                (TStartDate, TEndDate) = (_applying.Start, _applying.End);
+            }
+            else
+            {
+                TStartDate = StartDate;
+                TEndDate = SingleDatePicker == true ? StartDate : EndDate;
+            }
             HoverDate = null;
             SyncTimes();
 
@@ -962,7 +1025,7 @@ namespace BlazorDateRangePicker
         /// </summary>
         public async Task Open()
         {
-            // Check Visible first. An OnOpened handler can call this method while _opening is not null, and then it must not wait for itself.
+            // If the popup is visible, there is nothing to wait for. An OnOpened handler can call this method.
             if (_disposed || Visible) return;
 
             if (_opening != null)
@@ -1028,6 +1091,8 @@ namespace BlazorDateRangePicker
                 Enum.GetName(typeof(DropsType), Drops).ToLowerInvariant(), Enum.GetName(typeof(SideType), Opens).ToLowerInvariant());
             if (version != _openVersion) return;
 
+            // The popup is open. The parent can hide it while the handlers are in progress, and then Open() must open it again.
+            _opening = null;
             Visible = true;
             await InvokeAsync(StateHasChanged);
             await OnOpened.InvokeAsync(null);
@@ -1086,19 +1151,28 @@ namespace BlazorDateRangePicker
             _opening = null;
             Visible = false;
 
-            // Hide the popup immediately. Do not wait for slow user functions. Hide the popup also if a function fails.
-            var recalculation = RecalculateAsync();
+            // Hide the popup and raise the event immediately. Do not wait for slow user functions.
+            // If the event occurs later, the user can open the popup before it, and OnClosed occurs after OnOpened.
+            var update = RecalculateAndRenderAsync();
+            if (!update.IsCompleted) await InvokeAsync(StateHasChanged);
+
+            await OnClosed.InvokeAsync(null);
+            await update;
+        }
+
+        /// <summary>
+        /// Updates the two calendars and renders. Renders also if a user function fails.
+        /// </summary>
+        private async Task RecalculateAndRenderAsync()
+        {
             try
             {
-                if (!recalculation.IsCompleted) await InvokeAsync(StateHasChanged);
-                await recalculation;
+                await RecalculateAsync();
             }
             finally
             {
                 await InvokeAsync(StateHasChanged);
             }
-
-            await OnClosed.InvokeAsync(null);
         }
 
         /// <summary>

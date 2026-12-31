@@ -32,15 +32,19 @@ namespace BlazorDateRangePicker
         }
 
         private int _version;
+        private int _shownVersion;
 
         protected override async Task OnParametersSetAsync()
         {
             var version = ++_version;
             if (Picker.TimeEnabledFunction != null)
             {
-                var timeEnabled = await Picker.TimeEnabledFunction(Day);
-                // The day changed before the function returned the result.
-                if (version != _version) return;
+                var day = Day;
+                var timeEnabled = await Picker.TimeEnabledFunction(day);
+                // Ignore the result if the day changed, or if the picker already shows a newer result.
+                // Do not ignore it only because the parent rendered again. If not, a slow function never has an effect.
+                if (day != Day || version < _shownVersion) return;
+                _shownVersion = version;
 
                 CustomHoursRange = timeEnabled?.Hours;
                 MinutesRange = timeEnabled?.Minutes ?? Enumerable.Range(0, 60);
@@ -48,6 +52,7 @@ namespace BlazorDateRangePicker
             }
             else
             {
+                _shownVersion = version;
                 CustomHoursRange = null;
                 MinutesRange = Enumerable.Range(0, 60);
                 SecondsRange = Enumerable.Range(0, 60);
