@@ -9,7 +9,7 @@
 <Example Text="@ExampleSource">
     <DateRangePicker>
         <PickerTemplate>
-            <div id="@context.Id" @onclick="context.Toggle" style="background: #fff; cursor: pointer; padding: .45rem 10px; border: 1px solid #ccc; border-radius: 5px;">
+            <button type="button" id="@context.Id" @onclick="context.Toggle" style="width: 100%; text-align: left; background: #fff; cursor: pointer; padding: .45rem 10px; border: 1px solid #ccc; border-radius: 5px;">
                 <i class="oi oi-calendar"></i>&nbsp;
                 <span>
                     @if (context.TStartDate == null && context.TEndDate == null)
@@ -36,7 +36,7 @@
                     }
                 </span>
                 <i class="oi oi-chevron-bottom float-right"></i>
-            </div>
+            </button>
         </PickerTemplate>
     </DateRangePicker>
 </Example>
@@ -45,7 +45,7 @@
     private string ExampleSource =
         "<DateRangePicker>\n" +
         "    <PickerTemplate>\n" +
-        "        <div id=\"@context.Id\" @onclick=\"context.Toggle\" style=\"background: #fff; cursor: pointer; padding: .45rem 10px; border: 1px solid #ccc; border-radius: 5px;\">\n" +
+        "        <button type=\"button\" id=\"@context.Id\" @onclick=\"context.Toggle\" style=\"width: 100%; text-align: left; background: #fff; cursor: pointer; padding: .45rem 10px; border: 1px solid #ccc; border-radius: 5px;\">\n" +
         "            <i class=\"oi oi-calendar\"></i>&nbsp;\n" +
         "            <span>\n" +
         "                @if (context.TStartDate == null && context.TEndDate == null)\n" +
@@ -72,7 +72,7 @@
         "                }\n" +
         "            </span>\n" +
         "            <i class=\"oi oi-chevron-bottom float-right\"></i>\n" +
-        "        </div>\n" +
+        "        </button>\n" +
         "    </PickerTemplate>\n" +
         "</DateRangePicker>";
 }
