@@ -97,7 +97,7 @@
                 ? new int[] { 7, 8, 9, 10, 11, 12 }
                 : new int[] { 8, 9, 10, 11 },
             Minutes = new int[] { 0, 15, 30, 45 },
-            Seconds = new int[] { 0, 60 }
+            Seconds = new int[] { 0, 30 }
         };
         return Task.FromResult(res);
     }
@@ -112,17 +112,20 @@
     private string ExampleText5 = "<DateRangePicker TimePicker=\"true\" TimePicker24Hour=\"true\" \n    InitialStartTime=\"StartTime\" InitialEndTime=\"EndTime\" DateFormat=\"@($\"{DateFormat} HH:mm\")\" />";
     private string ExampleText6 = "<DateRangePicker TimePicker=\"true\" TimePicker24Hour=\"true\" \n    @bind-StartDate=\"InitialStartDate\" @bind-EndDate=\"InitialEndDate\" \n    DateFormat=\"@($\"{DateFormat} HH:mm\")\" />";
     private string ExampleText7 = "<DateRangePicker SingleDatePicker=\"true\" TimePicker=\"true\" TimePicker24Hour=\"true\" \n    DateFormat=\"@($\"{DateFormat} HH:mm\")\" />";
-    private string ExampleText8 = "<DateRangePicker TimeEnabledFunction=\"TimeEnabledFunction\" />\n" +
-    @"private Task<TimeSettings> TimeEnabledFunction(DateTimeOffset? day)\n
-{
-    var res = new TimeSettings
+    private string ExampleText8 = "<DateRangePicker TimePicker=\"true\" TimePicker24Hour=\"true\" TimeEnabledFunction=\"TimeEnabledFunction\" />\n" +
+    @"
+@code {
+    private Task<TimeSettings> TimeEnabledFunction(DateTimeOffset? day)
     {
-        Hours = day?.Day % 2 == 0
-                ? new int[] { 8, 9, 10, 11 },
-                : new int[] { 7, 8, 9, 10, 11, 12 }
-        Minutes = new int[] { 0, 15, 30, 45 },
-        Seconds = new int[] { 0, 60 }
-    };
-    return Task.FromResult(res);
+        var res = new TimeSettings
+        {
+            Hours = day?.Day % 2 == 0
+                ? new int[] { 7, 8, 9, 10, 11, 12 }
+                : new int[] { 8, 9, 10, 11 },
+            Minutes = new int[] { 0, 15, 30, 45 },
+            Seconds = new int[] { 0, 30 }
+        };
+        return Task.FromResult(res);
+    }
 }";
 }

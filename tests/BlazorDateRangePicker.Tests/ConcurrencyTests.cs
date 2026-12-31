@@ -367,21 +367,54 @@ public class ConcurrencyTests : PickerTestBase
         Assert.DoesNotContain("active", Day(cut, 3).ClassList);
     }
 
-    [Fact]
-    public async Task Picker_shows_the_dates_of_the_parent_after_a_handler_fails()
+    // An inline picker does not open again. Thus, the apply must restore the time.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Inline_picker_uses_the_time_of_the_parent_after_an_apply_without_effect(bool fails)
     {
-        var cut = await RenderPage(p => p.Parameters["StartDateChanged"] = p.On<DateTimeOffset?>(async _ =>
+        var cut = await RenderPage(p =>
         {
-            await Task.Yield();
-            throw new InvalidOperationException("save");
-        }));
+            p.Parameters["Inline"] = p.Parameters["TimePicker"] = p.Parameters["TimePicker24Hour"] = true;
+            p.Parameters["StartDateChanged"] = p.On<DateTimeOffset?>(async _ =>
+            {
+                await Task.Yield();
+                if (fails) throw new InvalidOperationException("save");
+            });
+        });
+        cut.Find(".left .hourselect").Change("7");
+
+        var apply = cut.InvokeAsync(() => cut.Instance.Picker.ClickApply(null));
+        if (fails) await Assert.ThrowsAsync<InvalidOperationException>(() => apply);
+        else await apply;
+        await cut.InvokeAsync(() => cut.Instance.Picker.ClickDate(D(2024, 5, 5)));
+
+        Assert.Equal(D(2024, 5, 5), cut.Instance.Picker.TStartDate);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Picker_shows_the_dates_of_the_parent_after_a_handler_fails(bool single)
+    {
+        var cut = await RenderPage(p =>
+        {
+            if (single) p.Parameters["SingleDatePicker"] = true;
+            // With AutoApply, the first click applies a single date.
+            p.Parameters["AutoApply"] = false;
+            p.Parameters["StartDateChanged"] = p.On<DateTimeOffset?>(async _ =>
+            {
+                await Task.Yield();
+                throw new InvalidOperationException("save");
+            });
+        });
         await cut.InvokeAsync(() => cut.Instance.Picker.ClickDate(D(2024, 5, 1)));
         await cut.InvokeAsync(() => cut.Instance.Picker.ClickDate(D(2024, 5, 3)));
 
         // The application catches the exception and continues.
         await Assert.ThrowsAsync<InvalidOperationException>(() => cut.InvokeAsync(() => cut.Instance.Picker.ClickApply(null)));
 
-        Assert.Equal((10, 20), Displayed(cut));
+        Assert.Equal((10, single ? 10 : 20), Displayed(cut));
     }
 
     [Fact]

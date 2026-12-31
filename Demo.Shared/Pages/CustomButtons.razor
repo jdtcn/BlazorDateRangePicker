@@ -42,10 +42,8 @@
 
     async Task ResetClick(MouseEventArgs e, DateRangePicker picker)
     {
-        StartDate = null;
-        EndDate = null;
-        // Close the picker.
-        await Picker.Close();
+        // Clear the dates and close the picker.
+        await Picker.Reset();
         // Raise the OnRangeSelect event.
         await Picker.OnRangeSelect.InvokeAsync(new DateRange());
     }
@@ -77,10 +75,8 @@
         "    DateTimeOffset? EndDate { get; set; }\n\n" +
         "    async Task ResetClick(MouseEventArgs e, DateRangePicker picker)\n" +
         "    {\n" +
-        "        StartDate = null;\n" +
-        "        EndDate = null;\n" +
-        "        // Close the picker.\n" +
-        "        await Picker.Close();\n" +
+        "        // Clear the dates and close the picker.\n" +
+        "        await Picker.Reset();\n" +
         "        // Raise the OnRangeSelect event.\n" +
         "        await Picker.OnRangeSelect.InvokeAsync(new DateRange());\n" +
         "    }\n" +

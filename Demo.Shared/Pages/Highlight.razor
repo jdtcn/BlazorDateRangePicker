@@ -70,7 +70,7 @@
         "    List<DateTimeOffset> HighlightDays { get; set; } = new List<DateTimeOffset>();\n\n" +
         "    private object CustomDateFunction(DateTimeOffset day)\n" +
         "    {\n" +
-        "        if (HighlightDays.Any(d => d.Day == day.Day - 1)) return \"dthighlight\";\n" +
+        "        if (HighlightDays.Any(d => d.Day == day.Day)) return \"dthighlight\";\n" +
         "        return string.Empty;\n" +
         "    }\n\n" +
         "    private async Task OnMonthChangedAsync(CancellationToken ct)\n" +

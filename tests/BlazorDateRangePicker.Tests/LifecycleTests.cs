@@ -80,6 +80,23 @@ public class LifecycleTests : PickerTestBase
         Assert.Equal(["closed", "opened"], _log);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Lost_focus_cancels_the_opening_only_if_CloseOnOutsideClick_is_on(bool closeOnOutsideClick)
+    {
+        _js.Gate = new();
+        var cut = RenderMay(p => p.Add(x => x.CloseOnOutsideClick, closeOnOutsideClick));
+        var opening = Open(cut);
+        cut.WaitForState(() => _js.Imports == 1);
+
+        cut.Find("input").FocusOut();
+        _js.Gate.SetResult();
+        await opening;
+
+        Assert.Equal(!closeOnOutsideClick, IsOpen(cut));
+    }
+
     [Fact]
     public async Task Popup_can_be_opened_again_while_the_first_opening_is_cancelled()
     {

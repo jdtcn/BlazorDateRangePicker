@@ -110,6 +110,17 @@ public class RangesTests : PickerTestBase
     }
 
     [Fact]
+    public async Task Reset_removes_the_label()
+    {
+        var cut = RenderMay(p => p.Add(x => x.Ranges, Ranges));
+        cut.Find(".ranges li").Click();
+
+        await cut.InvokeAsync(() => cut.Instance.Reset());
+
+        Assert.Null(cut.Instance.ChosenLabel);
+    }
+
+    [Fact]
     public async Task There_is_no_label_without_ranges()
     {
         var cut = RenderMay();

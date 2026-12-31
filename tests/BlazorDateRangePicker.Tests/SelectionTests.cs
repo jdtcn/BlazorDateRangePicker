@@ -504,6 +504,21 @@ public class SelectionTests : PickerTestBase
         Assert.Contains("start-date", Day(cut, 2).ClassList);
     }
 
+    // The README uses this method for a custom reset button.
+    [Fact]
+    public async Task Reset_clears_dates_that_are_not_applied()
+    {
+        var cut = Render<DateRangePicker>(p => p.Add(x => x.StartDate, null).Add(x => x.EndDate, null));
+        await Open(cut);
+        ClickDay(cut, 10);
+        ClickDay(cut, 12);
+
+        await cut.InvokeAsync(() => cut.Instance.Reset());
+
+        Assert.Equal(string.Empty, cut.Find("input").GetAttribute("value"));
+        Assert.False(IsOpen(cut));
+    }
+
     [Fact]
     public async Task Reset_clears_dates_and_raises_the_event()
     {

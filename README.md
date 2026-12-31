@@ -127,10 +127,8 @@ This example replaces the buttons.
 
     async Task ResetClick(MouseEventArgs e, DateRangePicker picker)
     {
-        StartDate = null;
-        EndDate = null;
-        // Close the picker.
-        await picker.Close();
+        // Clear the dates and close the picker.
+        await picker.Reset();
         // Raise the OnRangeSelect event.
         await picker.OnRangeSelect.InvokeAsync(new DateRange());
     }
@@ -349,7 +347,7 @@ Corrections:
 
 Changes of behavior. Make sure that they do not cause problems in your application:
 
-1. `ErrorBoundary` now catches the exceptions of your handlers for a click on a day and for a change of the month, year or time. Before, these exceptions were lost.
+1. `ErrorBoundary` now catches the exceptions of your handlers for a click on a day and for a change of the month, year or time. Before, these exceptions were lost. If there is no `ErrorBoundary`, such an exception ends the circuit on Blazor Server, and WebAssembly shows the error message of the page.
 2. The culture of a config is now the current culture of the user. Before, it was the culture of the application at startup. To always use the same culture, set `Culture` in the config.
 3. If a picker has no `Config`, it uses the config that has no name.
 4. If `SingleDatePicker` is on, `OnSelectionStart` occurs for each selected date, and `OnSelectionEnd` does not occur.
@@ -371,6 +369,9 @@ Changes of behavior. Make sure that they do not cause problems in your applicati
 20. If `TimePicker` is on, `MinSpan` and `MaxSpan` also apply to the time. See [Important information](#important-information). Because of this, the user can select more days than before.
 21. The user cannot select a day while the picker shows the loading state.
 22. If the focus leaves the input before the popup opens, the popup does not open. This does not apply if `CloseOnOutsideClick` is off.
+23. If a picker sets `Culture`, the picker now uses `DateFormat`, `FirstDayOfWeek` and `TimePicker24Hour` from the config. Before, the values of the culture replaced them. To use different values in one picker, set these properties in the picker.
+24. A time that the user types in the input is now a local time. Before, its offset was zero. Thus, the UTC value of the date is different.
+25. For some cultures, for example ko-KR and zh-TW, the default is now the 12-hour clock. If you use `TimeEnabledFunction` with hours from 0 to 23, set `TimePicker24Hour` to `true`.
 
 ### 6.3.0
 

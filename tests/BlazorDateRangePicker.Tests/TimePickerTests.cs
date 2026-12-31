@@ -246,6 +246,29 @@ public class TimePickerTests : PickerTestBase
     }
 
     [Fact]
+    public void OnEndTimeChanged_does_not_occur_if_a_new_start_time_does_not_move_the_end()
+    {
+        var starts = new List<TimeSpan>();
+        var ends = new List<TimeSpan>();
+        var cut = RenderTime(p => p.Add(x => x.OnStartTimeChanged, v => starts.Add(v)).Add(x => x.OnEndTimeChanged, v => ends.Add(v)));
+
+        cut.Find(".left .hourselect").Change("7");
+
+        Assert.Equal([TimeSpan.FromHours(7)], starts);
+        Assert.Empty(ends);
+    }
+
+    [Fact]
+    public void Spans_do_not_change_a_single_date()
+    {
+        var cut = RenderTime(p => p.Add(x => x.SingleDatePicker, true).Add(x => x.MinSpan, TimeSpan.FromDays(2)));
+
+        cut.Find(".left .hourselect").Change("7");
+
+        Assert.Equal((D(2024, 5, 10, 7), D(2024, 5, 10, 7)), (cut.Instance.TStartDate, cut.Instance.TEndDate));
+    }
+
+    [Fact]
     public void End_of_the_day_can_be_selected_again()
     {
         var cut = RenderMay(p => p.Add(x => x.TimePicker, true).Add(x => x.TimePicker24Hour, true));

@@ -69,7 +69,6 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: package
-          # "dotnet nuget push" also publishes the symbols that are in the same folder as the package.
           path: |
             artifacts/*.nupkg
             artifacts/*.snupkg
@@ -102,7 +101,10 @@ jobs:
       - name: Push
         env:
           NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
-        run: dotnet nuget push "artifacts/*.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
+        # Push the symbols separately. If the package is a duplicate, the first command does not push them.
+        run: |
+          dotnet nuget push "artifacts/*.nupkg" --no-symbols --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
+          dotnet nuget push "artifacts/*.snupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
       - name: Create the tag and the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
