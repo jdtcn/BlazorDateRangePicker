@@ -38,6 +38,12 @@ jobs:
           dotnet test --project tests/BlazorDateRangePicker.Tests -c Release --no-build
           --report-xunit-trx --coverage --coverage-output-format cobertura
           --results-directory TestResults
+      - name: Test in time zones far from UTC
+        run: |
+          for zone in Pacific/Kiritimati Pacific/Honolulu; do
+            echo "Time zone: $zone"
+            TZ=$zone dotnet test --project tests/BlazorDateRangePicker.Tests -c Release --no-build -f net11.0
+          done
       - name: Check that the package can be created
         run: dotnet pack BlazorDateRangePicker -c Release --no-build -o artifacts
       - uses: actions/upload-artifact@v7

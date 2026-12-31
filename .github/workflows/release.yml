@@ -58,10 +58,21 @@ jobs:
         with:
           dotnet-version: 11.0.x
       - run: dotnet pack BlazorDateRangePicker -c Release -p:Version="$VERSION" -p:ContinuousIntegrationBuild=true -o artifacts
+      - name: Check the package contents
+        run: |
+          files=$(unzip -Z1 artifacts/*.nupkg)
+          for file in README.md lib/net{6,7,8,9,10,11}.0/BlazorDateRangePicker.{dll,xml} \
+                      staticwebassets/clickAndPositionHandler.js \
+                      'staticwebassets/BlazorDateRangePicker.*bundle.scp.css'; do
+            grep -qx "$file" <<< "$files" || { echo "::error::$file is missing in the package"; exit 1; }
+          done
       - uses: actions/upload-artifact@v7
         with:
           name: package
-          path: artifacts/*.nupkg
+          # The symbols are pushed together with the package next to them
+          path: |
+            artifacts/*.nupkg
+            artifacts/*.snupkg
           if-no-files-found: error
 
   publish:
@@ -85,7 +96,7 @@ jobs:
           dotnet-version: 11.0.x
       - name: Get a short-lived NuGet key
         id: login
-        uses: NuGet/login@v1
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
         with:
           user: ${{ vars.NUGET_USER }}
       - name: Push
