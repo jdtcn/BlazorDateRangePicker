@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.JSInterop;
 
 namespace BlazorDateRangePicker.Tests;
@@ -17,14 +18,26 @@ public class AccessibilityTests : PickerTestBase
         Assert.Equal("true", cut.Find(".left tbody").GetAttribute("aria-multiselectable"));
     }
 
+    // The default calendar of a culture depends on the operating system. Thus, the tests set the calendar.
+    private static CultureInfo CultureWithCalendar(string name)
+    {
+        var culture = new CultureInfo(name);
+        culture.DateTimeFormat.Calendar = name switch
+        {
+            "ar-SA" => new UmAlQuraCalendar(),
+            "fa-IR" => new PersianCalendar(),
+            _ => new ThaiBuddhistCalendar()
+        };
+        return culture;
+    }
+
     [Theory]
     [InlineData("ar-SA")]
     [InlineData("fa-IR")]
     [InlineData("th-TH")]
     public void Labels_of_the_days_are_Gregorian_dates(string name)
     {
-        var culture = System.Globalization.CultureInfo.GetCultureInfo(name);
-        Assert.IsNotType<System.Globalization.GregorianCalendar>(culture.DateTimeFormat.Calendar);
+        var culture = CultureWithCalendar(name);
 
         var cut = RenderMay(p => p.Add(x => x.Culture, culture).Add(x => x.DateFormat, "yyyy"));
 
@@ -37,7 +50,7 @@ public class AccessibilityTests : PickerTestBase
     [Fact]
     public async Task Labels_do_not_fail_for_days_that_the_calendar_of_the_culture_does_not_support()
     {
-        var cut = Render<DateRangePicker>(p => p.Add(x => x.Culture, System.Globalization.CultureInfo.GetCultureInfo("ar-SA")));
+        var cut = Render<DateRangePicker>(p => p.Add(x => x.Culture, CultureWithCalendar("ar-SA")));
 
         await cut.InvokeAsync(() => cut.Instance.LeftCalendar.ChangeMonth(D(1890, 5, 1)));
         cut.Render();
