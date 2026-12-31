@@ -39,13 +39,17 @@ public abstract class E2ETest(E2EFixture fixture) : IAsyncLifetime
     public async ValueTask DisposeAsync()
     {
         var test = TestContext.Current;
-        var failed = test.TestState?.Result == TestResult.Failed;
+        var testFailed = test.TestState?.Result == TestResult.Failed;
+        var failed = testFailed || !BrowserErrors.IsEmpty;
         await _context.Tracing.StopAsync(new()
         {
             Path = failed ? Path.Combine("TestResults", "traces", $"{test.Test?.UniqueID}.zip") : null
         });
         await _context.DisposeAsync();
         GC.SuppressFinalize(this);
+
+        // Every test checks the console, a failed one already has its own message
+        if (!testFailed) AssertNoBrowserErrors();
     }
 
     protected async Task GoTo(string scenario)
@@ -65,6 +69,9 @@ public abstract class E2ETest(E2EFixture fixture) : IAsyncLifetime
     protected ILocator Day(int day, string side = "left") =>
         Page.Locator($".drp-calendar.{side} tbody td:not(.ends):not(.week)")
             .GetByText(day.ToString(), new() { Exact = true });
+
+    /// <summary>For a test that causes an error on purpose</summary>
+    protected void ForgetBrowserErrors() => BrowserErrors.Clear();
 
     protected void AssertNoBrowserErrors() => Assert.True(BrowserErrors.IsEmpty, string.Join(Environment.NewLine, BrowserErrors));
 

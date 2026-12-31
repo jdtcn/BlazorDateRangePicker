@@ -19,7 +19,6 @@ public class SelectionTests(E2EFixture fixture) : E2ETest(fixture)
         await Expect(Start).ToHaveTextAsync("2024-05-12 00:00");
         await Expect(End).ToHaveTextAsync("2024-06-07 23:59");
         await Expect(Events).ToHaveTextAsync("opened,closed,range");
-        AssertNoBrowserErrors();
     }
 
     [Fact]

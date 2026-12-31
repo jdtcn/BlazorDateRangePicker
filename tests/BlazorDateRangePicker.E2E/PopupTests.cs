@@ -412,6 +412,7 @@ public class PopupTests(E2EFixture fixture) : E2ETest(fixture)
 
         await Page.Locator("#open").ClickAsync();
         await Expect(Events).ToHaveTextAsync("JSException");
+        ForgetBrowserErrors();
         await Page.Locator("#open").ClickAsync();
 
         await Expect(Popup).ToBeVisibleAsync();

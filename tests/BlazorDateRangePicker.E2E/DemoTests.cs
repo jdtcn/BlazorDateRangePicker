@@ -18,13 +18,22 @@ public abstract class DemoTests(E2EFixture fixture) : E2ETest(fixture)
     {
         await Page.GotoAsync(Url + path);
 
-        await Expect(Page.Locator(".daterangepicker").First).ToBeAttachedAsync(new() { Timeout = 30_000 });
-        var input = Page.Locator("input.form-control");
-        if (await input.CountAsync() > 0)
+        await Expect(Popup.First).ToBeAttachedAsync(new() { Timeout = 30_000 });
+        var visible = Page.Locator(".daterangepicker-visibility-visible > .daterangepicker");
+        if (path == "customInput")
         {
-            await input.First.FocusAsync();
-            await Expect(Page.Locator(".daterangepicker-visibility-visible > .daterangepicker").First).ToBeVisibleAsync();
+            // Exact: the source code shown on the page contains the same text
+            await Page.GetByText("Select dates...", new() { Exact = true }).ClickAsync();
         }
+        else if (path != "inline")
+        {
+            var inputs = await Page.Locator("input.form-control").AllAsync();
+            Assert.NotEmpty(inputs);
+            foreach (var input in inputs) await input.FocusAsync();
+            // Focus does not close the pickers opened before
+            await Expect(visible).ToHaveCountAsync(inputs.Count);
+        }
+        await Expect(visible.First).ToBeVisibleAsync();
 
         AssertNoBrowserErrors();
     }
