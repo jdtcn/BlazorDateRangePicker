@@ -84,6 +84,49 @@
             <button id="change" @onclick="@(() => Changed = true)">Change</button>
             <DateRangePicker Id="@(Changed ? "picker2" : "picker")" />
             break;
+        case "own-escape":
+            <DateRangePicker @ref="Picker" Id="picker" @bind-StartDate="Start" @bind-EndDate="End" CloseOnOutsideClick="false"
+                             @onkeydown="@(async (KeyboardEventArgs e) => { Events.Add(e.Key); if (e.Key == "Escape") await Picker.Close(); })" />
+            break;
+        case "dialog":
+            <dialog id="dialog"><DateRangePicker Id="picker" @bind-StartDate="Start" @bind-EndDate="End" CloseOnOutsideClick="!KeepOpen" /></dialog>
+            break;
+        case "modal":
+            <div id="modal" tabindex="-1">
+                <DateRangePicker Id="picker" @bind-StartDate="Start" @bind-EndDate="End" AutoApply="true" />
+            </div>
+            break;
+        case "label":
+            <label>Dates
+                <DateRangePicker Id="picker" @bind-StartDate="Start" @bind-EndDate="End" AutoApply="true"
+                                 OnOpened="@(() => Events.Add("opened"))" OnClosed="@(() => Events.Add("closed"))" />
+            </label>
+            break;
+        case "form":
+            <form @onsubmit="@(() => Events.Add("submit"))" @formname="form">
+                <DateRangePicker Id="picker" @bind-StartDate="Start" @bind-EndDate="End" AutoApply="true" />
+            </form>
+            break;
+        case "toggle":
+            <DateRangePicker @bind-StartDate="Start" @bind-EndDate="End" AutoApply="true"
+                             OnOpened="@(() => Events.Add("opened"))" OnClosed="@(() => Events.Add("closed"))">
+                <PickerTemplate><button id="@context.Id" class="toggle" @onclick="context.Toggle">@context.FormattedRange</button></PickerTemplate>
+            </DateRangePicker>
+            break;
+        case "input-group":
+            <DateRangePicker Id="group" @bind-StartDate="Start" @bind-EndDate="End">
+                <PickerTemplate>
+                    <div id="@context.Id">
+                        <input id="picker" value="@context.FormattedRange" @onfocusin="context.Open" readonly />
+                        <button id="icon" @onclick="context.Toggle">...</button>
+                    </div>
+                </PickerTemplate>
+            </DateRangePicker>
+            break;
+        case "inline-later":
+            <button id="change" @onclick="@(() => Changed = true)">Change</button>
+            <DateRangePicker Inline="Changed" @bind-StartDate="Start" @bind-EndDate="End" />
+            break;
         case "code":
             <button id="open" @onclick="@(() => Picker.Open())">Open</button>
             <DateRangePicker @ref="Picker" Id="picker" Prerender="Prerender" />

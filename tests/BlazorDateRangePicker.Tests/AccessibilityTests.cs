@@ -83,7 +83,7 @@ public class AccessibilityTests : PickerTestBase
         Assert.Equal("June 2024", cut.Find(".left th.next").GetAttribute("aria-label"));
         var arrows = cut.FindAll(".left thead tr:first-child th:not(.month)");
         Assert.Equal([null, "button"], arrows.Select(x => x.GetAttribute("role")));
-        Assert.Equal([null, "0"], arrows.Select(x => x.GetAttribute("tabindex")));
+        Assert.Equal(["-1", "0"], arrows.Select(x => x.GetAttribute("tabindex")));
     }
 
     [Fact]

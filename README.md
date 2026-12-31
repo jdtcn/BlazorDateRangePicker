@@ -195,8 +195,12 @@ By default, the background is white and the text has the color of the page.
 |Arrow keys, Home, End|Move the focus to a different day.|
 |Page Up, Page Down|Show the previous month or the next month.|
 |Enter, Space|Select the day or the range, or click the arrow of the calendar.|
-|Escape|Closes the picker in the same way as a click outside it. See `CloseOnOutsideClick`.|
+|Escape|Closes the picker in the same way as a click outside it. See `CloseOnOutsideClick`. If this option is off, the picker does not use the key.|
 |Tab to an element outside the picker|Closes the picker in the same way as a click outside it.|
+
+When the picker uses a key, the page does not get it. This includes your `onkeydown` handler for the input. If you close the picker with the keyboard, the focus goes back to the input or to the element in your template that had it before.
+
+Give the input a label or an `aria-label`. If the input is empty, this is also the name of the popup for screen readers.
 
 ### Important information
 
@@ -345,7 +349,7 @@ Changes of behavior. Make sure that they do not cause problems in your applicati
 5. If the month changes again before the first change is completed, `OnMonthChanged` occurs only for the last month.
 6. The picker ignores a disabled date in the input.
 7. If the selected dates do not match one of the `Ranges`, `ChosenLabel` is "Custom Range".
-8. When the user moves the focus out of the picker with the Tab key, the picker closes in the same way as after a click outside it.
+8. When the user moves the focus out of the picker with the Tab key, the picker closes in the same way as after a click outside it. While the popup is open, the Escape key closes the picker, and the page does not get this key.
 9. The picker implements `IAsyncDisposable`. If a derived class has its own `DisposeAsync`, it must call `base.DisposeAsync()`.
 10. The picker does not use `DayTemplate` for the cells before 01/01/0001 and after 31/12/9999.
 11. If `TimePickerSeconds` is off, the time that the user selects has zero seconds. The only exception is 23:59 for the end date, which means the end of the day.

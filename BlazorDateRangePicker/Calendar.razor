@@ -5,7 +5,8 @@
 *@
 
 @using System.Globalization
-@* The grid is the tbody. The first header row contains the month buttons, and they are not a part of the grid. *@
+@* The grid is the tbody. The first header row contains the month buttons, and they are not a part of the grid.
+   A hidden month button keeps its tabindex. If it had the focus, the browser must not remove the focus. *@
 <table class="table-condensed" role="presentation">
     <thead>
         <tr>
@@ -13,7 +14,7 @@
             {
                 <th></th>
             }
-            <th role="@(PrevBtnVisible ? "button" : null)" tabindex="@(PrevBtnVisible ? "0" : null)" aria-label="@(PrevBtnVisible ? MonthName(-1) : null)"
+            <th role="@(PrevBtnVisible ? "button" : null)" tabindex="@(PrevBtnVisible ? "0" : "-1")" aria-label="@(PrevBtnVisible ? MonthName(-1) : null)"
                 class="@(PrevBtnVisible ? "prev available" : "")" @onclick="@(_ => PreviousMonth(PrevBtnVisible))"><span></span></th>
             <th colspan="5" class="month">
                 @if (Picker.ShowDropdowns == true)
@@ -52,7 +53,7 @@
                     @Picker.Culture.DateTimeFormat.GetMonthName(CalendarData.Month.Month)<text>&nbsp;</text>@CalendarData.Month.Year
                 }
             </th>
-            <th role="@(NextBtnVisible ? "button" : null)" tabindex="@(NextBtnVisible ? "0" : null)" aria-label="@(NextBtnVisible ? MonthName(1) : null)"
+            <th role="@(NextBtnVisible ? "button" : null)" tabindex="@(NextBtnVisible ? "0" : "-1")" aria-label="@(NextBtnVisible ? MonthName(1) : null)"
                 class="@(NextBtnVisible ? "next available" : "")" @onclick="@(_ => NextMonth(NextBtnVisible))"><span></span></th>
 
         </tr>
@@ -72,7 +73,8 @@
     </thead>
     @{ var tabStop = GetTabStop(); }
     <tbody role="grid" aria-label="@MonthName(0)" aria-multiselectable="@(Picker.SingleDatePicker == true ? null : "true")"
-           data-month="@CalendarData.Month.ToString("yyyy-MM", CultureInfo.InvariantCulture)">
+           data-month="@CalendarData.Month.ToString("yyyy-MM", CultureInfo.InvariantCulture)"
+           data-tabstop="@tabStop?.Day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)">
         @foreach (var row in CalendarData.Calendar)
         {
             <tr role="row">

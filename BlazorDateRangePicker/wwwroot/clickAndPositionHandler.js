@@ -8,6 +8,8 @@
 const pickers = new Map();
 // The vertical margin of the popup in the CSS file.
 const gap = 7;
+// The elements that are not buttons but operate like buttons.
+const buttons = '[data-date], .ranges li, .calendar-table th[role=button]';
 
 export function addClickOutsideEvent(elementId, parentId, dotnetHelper) {
     listen({ id: elementId, parentId, helper: dotnetHelper });
@@ -35,12 +37,30 @@ export function removeListeners(elementId) {
     picker.resize.disconnect();
     stopWaiting(picker);
 
-    // If the user closed the popup with the keyboard, move the focus back to the anchor.
     const container = document.getElementById(elementId);
+    if (!container) return;
+    for (const grid of container.querySelectorAll('[data-month]')) setTabStop(grid, grid.dataset.tabstop);
+    returnFocus(picker, container);
+}
+
+// When the popup with the focus closes, the browser removes the focus. Move it only in this case.
+// After a key, move it back to the element that had it before the popup.
+// After a click, move it to the nearest parent that can have it, for example a modal. The browser does the same for a click on a text.
+function returnFocus(picker, container) {
     const focused = document.activeElement;
-    if (picker.keyboard && (focused === document.body || container?.contains(focused))) {
-        focusWithoutEvents(document.getElementById(picker.parentId));
+    if (!picker.focused || (focused !== document.body && !container.contains(focused))) return;
+    if (!picker.keyboard) {
+        container.parentElement?.closest('[tabindex]')?.focus({ preventScroll: true });
+        return;
     }
+
+    const anchor = document.getElementById(picker.parentId);
+    const target = anchor?.contains(picker.opener) ? picker.opener : anchor;
+    if (!target) return;
+    focusWithoutEvents(target);
+    // The user can still hold the key that closed the popup. This key must not click the button or submit the form.
+    const held = new AbortController();
+    target.addEventListener('keydown', e => e.repeat ? e.preventDefault() : held.abort(), { signal: held.signal, capture: true });
 }
 
 function listen(picker) {
@@ -57,7 +77,7 @@ function listen(picker) {
 
     const signal = picker.abort.signal;
     if (picker.helper) {
-        window.addEventListener('pointerdown', e => picker.pressedInside = isInside(picker, e), { signal, capture: true });
+        window.addEventListener('pointerdown', e => onPointerDown(picker, container, e), { signal, capture: true });
         window.addEventListener('click', e => onClick(picker, e), { signal });
         window.addEventListener('resize', () => place(picker), { signal, capture: true });
         window.addEventListener('scroll', () => place(picker), { signal, capture: true, passive: true });
@@ -68,8 +88,13 @@ function listen(picker) {
         element?.addEventListener('keydown', e => onKeyDown(picker, element, e), { signal });
         element?.addEventListener('focusout', e => onFocusOut(picker, e), { signal });
     }
-    container.addEventListener('pointerdown', () => picker.keyboard = false, { signal });
-    container.addEventListener('focusin', onFocusIn, { signal });
+    container.addEventListener('focusin', e => onFocusIn(picker, container, e), { signal });
+    container.addEventListener('focusout', e => {
+        const grid = e.target.closest('[data-month]');
+        if (grid) setTabStop(grid, grid.dataset.tabstop);
+    }, { signal });
+    // If the picker is in a label, a click on a day must not also click the input.
+    container.addEventListener('click', e => { if (e.target.matches(buttons)) e.preventDefault(); }, { signal });
 }
 
 function isVisible(container) {
@@ -83,13 +108,20 @@ function close(picker) {
     });
 }
 
+function onPointerDown(picker, container, e) {
+    picker.pressedInside = isInside(picker, e);
+    picker.keyboard = false;
+    if (!e.composedPath().includes(container)) picker.focused = false;
+}
+
 function onClick(picker, e) {
     const container = document.getElementById(picker.id);
     if (!container) return removeListeners(picker.id);
     if (!document.getElementById(picker.parentId) || !isVisible(container)) return;
 
     // The user can press the button inside the popup and release it outside. Then the target of the click is a common parent.
-    const inside = picker.pressedInside || isInside(picker, e);
+    // A click from the keyboard or from code has no detail and no pointerdown before it.
+    const inside = (e.detail && picker.pressedInside) || isInside(picker, e);
     picker.pressedInside = false;
     if (!inside) close(picker);
 }
@@ -135,11 +167,16 @@ function place(picker) {
     Object.assign(container.style, { top: top + 'px', left, right });
 }
 
-// Each calendar has one tab stop. It is the day that had the focus last.
-function onFocusIn(e) {
-    if (!e.target.matches('[data-date]')) return;
-    for (const day of e.target.closest('[data-month]').querySelectorAll('[data-date][tabindex="0"]')) day.tabIndex = -1;
-    e.target.tabIndex = 0;
+function onFocusIn(picker, container, e) {
+    picker.focused = true;
+    if (e.relatedTarget && !container.contains(e.relatedTarget)) picker.opener = e.relatedTarget;
+    if (e.target.matches('[data-date]')) setTabStop(e.target.closest('[data-month]'), e.target.dataset.date);
+}
+
+// Each calendar has one tab stop. It is the day that has the focus. If no day has the focus, it is the day from Blazor.
+// Thus, the attributes are the same as in the last render of Blazor when the month changes or the popup opens again.
+function setTabStop(grid, date) {
+    for (const day of grid.querySelectorAll('[data-date]')) day.tabIndex = day.dataset.date === date ? 0 : -1;
 }
 
 // Close the popup only after the Tab key. A click on a button also moves the focus.
@@ -155,18 +192,20 @@ function onFocusOut(picker, e) {
 
 function onKeyDown(picker, element, e) {
     const container = document.getElementById(picker.id);
-    if (e.defaultPrevented || !container || !isVisible(container)) return;
+    // During the input of a text with an IME, the keys operate the IME.
+    if (e.defaultPrevented || e.isComposing || !container || !isVisible(container)) return;
     const inPopup = element === container;
-    if (inPopup) picker.keyboard = true;
+    picker.keyboard = true;
     picker.tab = e.key === 'Tab';
     if (e.ctrlKey || e.altKey || e.metaKey) return;
 
     let handled = true;
-    if (e.key === 'Escape' && picker.helper) {
+    // If the Escape key cannot close the popup, the page gets the key.
+    if (e.key === 'Escape' && container.hasAttribute('data-closable')) {
         close(picker);
     } else if (!inPopup) {
         handled = e.key === 'ArrowDown' && !e.target.matches('select, textarea') && focusPopup(container);
-    } else if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-date], .ranges li, .calendar-table th[role=button]')) {
+    } else if ((e.key === 'Enter' || e.key === ' ') && e.target.matches(buttons)) {
         if (!e.repeat) e.target.click();
     } else if (e.target.matches('[data-date]')) {
         handled = onDayKey(picker, container, e.target, e.key);
@@ -181,7 +220,7 @@ function onKeyDown(picker, element, e) {
     }
 }
 
-// Moves the focus to the selected day. If the calendars are hidden, moves the focus to the first range.
+// Moves the focus to the tab stop, usually the selected day. If the calendars are hidden, moves the focus to the first range.
 function focusPopup(container) {
     const target = [...container.querySelectorAll('[data-date][tabindex="0"]'), ...container.querySelectorAll('.ranges li')]
         .find(element => element.getClientRects().length);
@@ -247,7 +286,7 @@ function focusWithoutEvents(element) {
     const stop = e => e.stopImmediatePropagation();
     window.addEventListener('focus', stop, true);
     window.addEventListener('focusin', stop, true);
-    element?.focus();
+    element.focus();
     window.removeEventListener('focus', stop, true);
     window.removeEventListener('focusin', stop, true);
 }

@@ -357,13 +357,17 @@ namespace BlazorDateRangePicker
         protected override async Task OnAfterRenderAsync(bool firstRender)
         {
             // Start this first. The keyboard must not wait for user functions that load a month.
-            var keyboard = firstRender && Inline == true ? AddKeyboard() : Task.CompletedTask;
+            var keyboard = Inline == true && !_inlineKeyboard ? AddKeyboard() : Task.CompletedTask;
+            _inlineKeyboard = Inline == true;
             if (firstRender && Prerender == true) await AdjustCalendars();
             await keyboard;
 
             // Do not move this call to Close(). The events must not wait for the browser. Also, the parent can hide the popup without Close().
             if (_listening && !Visible && _opening == null && Inline != true) await RemoveListeners();
         }
+
+        // True if this picker already asked the script for the inline keyboard. If the script did not load, do not ask on each render.
+        private bool _inlineKeyboard;
 
         /// <summary>
         /// Adds the keyboard to an inline picker. Without the script, the picker operates, but the keyboard does not.
