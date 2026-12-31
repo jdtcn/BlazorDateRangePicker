@@ -16,6 +16,7 @@
                              OnOpened="@(() => Events.Add("opened"))" OnClosed="@(() => Events.Add("closed"))"
                              OnCancel="@(button => Events.Add(button ? "cancel" : "outside"))"
                              OnReset="@(() => Events.Add("reset"))" OnRangeSelect="@(_ => Events.Add("range"))" />
+            <input id="after" />
             break;
         case "auto-apply":
             <DateRangePicker Id="picker" @bind-StartDate="Start" @bind-EndDate="End" AutoApply="true" />

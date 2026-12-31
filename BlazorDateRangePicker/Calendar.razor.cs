@@ -87,6 +87,31 @@ namespace BlazorDateRangePicker
         private DateTimeOffset AddMonths(int months) =>
             new DateTimeOffset(CalendarData.Month.DateTime, TimeSpan.Zero).AddMonths(months);
 
+        private string MonthName(int offset)
+        {
+            var month = AddMonths(offset);
+            return $"{Picker.Culture.DateTimeFormat.GetMonthName(month.Month)} {month.Year}";
+        }
+
+        private bool IsSelected(CalendarItem item) =>
+            item.Day.Date == Picker.TStartDate?.Date
+            || (item.Day.Date > Picker.TStartDate?.Date && item.Day.Date <= Picker.TEndDate?.Date);
+
+        /// <summary>
+        /// The day that gets the focus when the calendar is entered with the Tab key
+        /// </summary>
+        private CalendarItem GetTabStop()
+        {
+            var days = CalendarData.Calendar.SelectMany(row => row)
+                .Where(d => !d.OutOfRange && d.Day.Month == CalendarData.Month.Month).ToList();
+
+            return days.Find(d => d.Day.Date == Picker.TStartDate?.Date)
+                ?? days.Find(d => d.Day.Date == Picker.TEndDate?.Date)
+                ?? days.Find(d => d.Day.Date == DateTime.Today)
+                ?? days.Find(d => !d.Disabled)
+                ?? days.FirstOrDefault();
+        }
+
         private Task MonthSelected(int month)
         {
             var d = CalendarData.Month;

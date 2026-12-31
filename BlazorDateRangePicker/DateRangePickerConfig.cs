@@ -31,6 +31,12 @@ namespace BlazorDateRangePicker
             ApplyLabel = "Apply";
             CancelLabel = "Cancel";
             CustomRangeLabel = "Custom Range";
+            MonthLabel = "Month";
+            YearLabel = "Year";
+            HourLabel = "Hour";
+            MinuteLabel = "Minute";
+            SecondLabel = "Second";
+            AmPmLabel = "AM/PM";
             WeekAbbreviation = string.Empty;
 
             ShowDropdowns = true;

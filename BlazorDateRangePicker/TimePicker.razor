@@ -1,11 +1,11 @@
-﻿<select class="hourselect" @bind="Hour">
+﻿<select class="hourselect" aria-label="@Picker.HourLabel" @bind="Hour">
     @foreach (var hour in HoursRange)
     {
         <option value="@hour" selected="@(Hour == hour)">@hour.ToString().PadLeft(2, '0')</option>
     }
 </select>
 <span> : </span>
-<select class="minuteselect" @bind="Minute">
+<select class="minuteselect" aria-label="@Picker.MinuteLabel" @bind="Minute">
     @foreach (var minute in MinutesRange)
     {
         if (!IsMinuteShown(minute)) continue;
@@ -16,7 +16,7 @@
 @if (Picker.TimePickerSeconds == true)
 {
     <span> : </span>
-    <select class="minuteselect" @bind="Second">
+    <select class="minuteselect secondselect" aria-label="@Picker.SecondLabel" @bind="Second">
         @foreach (var sec in SecondsRange)
         {
             <option value="@sec" selected="@(Second == sec)">@sec.ToString().PadLeft(2, '0')</option>
@@ -27,7 +27,7 @@
 @if (Picker.TimePicker24Hour == false)
 {
     <span>&nbsp;</span>
-    <select class="ampmselect" @bind="AmPm">
+    <select class="ampmselect" aria-label="@Picker.AmPmLabel" @bind="AmPm">
         <option value="@(AmPmEnum.AM)">AM</option>
         <option value="@(AmPmEnum.PM)">PM</option>
     </select>

@@ -256,6 +256,12 @@ namespace BlazorDateRangePicker
             ApplyLabel ??= _config.ApplyLabel;
             CancelLabel ??= _config.CancelLabel;
             CustomRangeLabel ??= _config.CustomRangeLabel;
+            MonthLabel ??= _config.MonthLabel;
+            YearLabel ??= _config.YearLabel;
+            HourLabel ??= _config.HourLabel;
+            MinuteLabel ??= _config.MinuteLabel;
+            SecondLabel ??= _config.SecondLabel;
+            AmPmLabel ??= _config.AmPmLabel;
             WeekAbbreviation ??= _config.WeekAbbreviation;
 
             AlwaysShowCalendars ??= _config.AlwaysShowCalendars;
@@ -339,10 +345,30 @@ namespace BlazorDateRangePicker
 
         protected override async Task OnAfterRenderAsync(bool firstRender)
         {
+            // The keyboard does not wait for user functions that load a month
+            var keyboard = firstRender && Inline == true ? AddKeyboard() : Task.CompletedTask;
             if (firstRender && Prerender == true) await AdjustCalendars();
+            await keyboard;
 
             // Here and not in Close(): the events must not wait for the browser, and the parent can hide the popup too
-            if (_listening && !Visible && _opening == null) await RemoveListeners();
+            if (_listening && !Visible && _opening == null && Inline != true) await RemoveListeners();
+        }
+
+        /// <summary>
+        /// An inline picker works without the script, only the keys do not
+        /// </summary>
+        private async Task AddKeyboard()
+        {
+            try
+            {
+                var module = await Module;
+                if (_disposed) return;
+                _listening = true;
+                await module.InvokeVoidAsync("addKeyboard", ContainerId);
+            }
+            catch (Exception ex) when (IsBrowserGone(ex) || ex is JSException)
+            {
+            }
         }
 
         public override async Task SetParametersAsync(ParameterView parameters)

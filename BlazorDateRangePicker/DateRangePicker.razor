@@ -8,8 +8,8 @@
 @if (PickerTemplate == null && Inline != true)
 {
     @* The input stays focused when the popup closes, a click opens it again.
-       It is placed before the attributes of the user, their own onclick wins. *@
-    <input id="@Id" type="text" @onclick="Open" @attributes="CombinedAttributes" value="@FormattedRange" @oninput="OnTextInput" @onfocusin="Open" @onfocusout="LostFocus" />
+       Attributes of the user win over the ones placed before them, their own onclick too. *@
+    <input id="@Id" type="text" aria-haspopup="dialog" aria-controls="@(Render ? ContainerId : null)" @onclick="Open" @attributes="CombinedAttributes" value="@FormattedRange" @oninput="OnTextInput" @onfocusin="Open" @onfocusout="LostFocus" />
 }
 else if (PickerTemplate != null)
 {
@@ -18,19 +18,19 @@ else if (PickerTemplate != null)
 
 @{ RenderFragment picker = 
 @<div class="daterangepicker-visibility-@(Inline == true || Visible ? "visible" : "hidden")">
-    <div id="@ContainerId" class="daterangepicker @RootStyles">
+    <div id="@ContainerId" class="daterangepicker @RootStyles" role="@(Inline == true ? "group" : "dialog")" aria-labelledby="@(Inline == true ? null : Id)">
 
         <div class="ranges">
             @if (Ranges != null && Ranges.Any())
             {
-                <ul>
+                <ul role="group">
                     @foreach (var range in Ranges)
                     {
-                        <li class="@(range.Key == ChosenLabel ? "active" : "")" @onclick="@(args => ClickRange(args, range.Key))">@range.Key</li>
+                        <li role="button" tabindex="0" aria-pressed="@(range.Key == ChosenLabel ? "true" : "false")" class="@(range.Key == ChosenLabel ? "active" : "")" @onclick="@(args => ClickRange(args, range.Key))">@range.Key</li>
                     }
                     @if (ShowCustomRangeLabel == true)
                     {
-                        <li class="@(CustomRangeLabel == ChosenLabel ? "active" : "")" @onclick="@(args => ClickRange(args, CustomRangeLabel))">@CustomRangeLabel</li>
+                        <li role="button" tabindex="0" aria-pressed="@(CustomRangeLabel == ChosenLabel ? "true" : "false")" class="@(CustomRangeLabel == ChosenLabel ? "active" : "")" @onclick="@(args => ClickRange(args, CustomRangeLabel))">@CustomRangeLabel</li>
                     }
                 </ul>
             }

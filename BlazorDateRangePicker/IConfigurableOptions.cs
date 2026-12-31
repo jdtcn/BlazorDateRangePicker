@@ -72,6 +72,36 @@ namespace BlazorDateRangePicker
         public string CustomRangeLabel { get; set; }
 
         /// <summary>
+        /// Name of the month select box for screen readers, default is "Month"
+        /// </summary>
+        public string MonthLabel { get; set; }
+
+        /// <summary>
+        /// Name of the year select box for screen readers, default is "Year"
+        /// </summary>
+        public string YearLabel { get; set; }
+
+        /// <summary>
+        /// Name of the hour select box for screen readers, default is "Hour"
+        /// </summary>
+        public string HourLabel { get; set; }
+
+        /// <summary>
+        /// Name of the minute select box for screen readers, default is "Minute"
+        /// </summary>
+        public string MinuteLabel { get; set; }
+
+        /// <summary>
+        /// Name of the second select box for screen readers, default is "Second"
+        /// </summary>
+        public string SecondLabel { get; set; }
+
+        /// <summary>
+        /// Name of the AM/PM select box for screen readers, default is "AM/PM"
+        /// </summary>
+        public string AmPmLabel { get; set; }
+
+        /// <summary>
         /// The beginning date of the initially selected date range.
         /// </summary>
         public DateTimeOffset? StartDate { get; set; }
