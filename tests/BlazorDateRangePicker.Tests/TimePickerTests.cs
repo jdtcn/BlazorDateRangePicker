@@ -217,6 +217,37 @@ public class TimePickerTests : PickerTestBase
         Assert.Equal(new TimeSpan(18, 59, 0), end);
     }
 
+    [Fact]
+    public void End_of_the_day_can_be_selected_again()
+    {
+        var cut = RenderMay(p => p.Add(x => x.TimePicker, true).Add(x => x.TimePicker24Hour, true));
+        cut.Render(p => p.Add(x => x.EndDate, D(2024, 5, 21).AddTicks(-1)));
+
+        cut.Find(".right .hourselect").Change("22");
+        Assert.Equal(D(2024, 5, 20, 22, 59), cut.Instance.TEndDate);
+        cut.Find(".right .hourselect").Change("23");
+
+        Assert.Equal(D(2024, 5, 21).AddTicks(-1), cut.Instance.TEndDate);
+    }
+
+    [Theory]
+    [InlineData(false, ".left")]
+    [InlineData(true, ".right")]
+    public void Last_minute_of_a_start_or_a_single_date_has_no_seconds(bool single, string side)
+    {
+        var cut = Render<DateRangePicker>(p => p
+            .Add(x => x.TimePicker, true)
+            .Add(x => x.TimePicker24Hour, true)
+            .Add(x => x.SingleDatePicker, single)
+            .Add(x => x.ShowOnlyOneCalendar, false)
+            .Add(x => x.StartDate, D(2024, 5, 10, 22, 59))
+            .Add(x => x.EndDate, D(2024, 5, 20)));
+
+        cut.Find($"{side} .hourselect").Change("23");
+
+        Assert.Equal(D(2024, 5, 10, 23, 59), cut.Instance.TStartDate);
+    }
+
     [Theory]
     [InlineData(15, 5)] // The options are 00, 15, 30, 45 and the current minute, 59.
     [InlineData(0, 60)]

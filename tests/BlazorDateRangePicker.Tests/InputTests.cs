@@ -213,18 +213,41 @@ public class InputTests : PickerTestBase
     }
 
     [Theory]
-    [InlineData("05/12/2024 10:00 - 05/12/2024 17:00", true)]
-    [InlineData("05/12/2024 10:00 - 05/12/2024 20:00", false)]
-    public void Spans_shorter_than_a_day_are_checked_to_the_time(string text, bool accepted)
+    [InlineData(null, 8, "05/12/2024 10:00 - 05/12/2024 17:00", 12, 17)]
+    [InlineData(null, 8, "05/12/2024 10:00 - 05/12/2024 18:00", 12, 18)]
+    [InlineData(null, 8, "05/12/2024 10:00 - 05/12/2024 20:00", 12, 18)]
+    [InlineData(null, 72, "05/12/2024 10:00 - 05/20/2024 20:00", 15, 10)]
+    [InlineData(48, null, "05/12/2024 10:00 - 05/13/2024 10:00", 14, 10)]
+    public void Spans_limit_the_typed_end_to_the_time(int? minHours, int? maxHours, string text, int day, int hour)
     {
         var cut = RenderMay(p => p
             .Add(x => x.TimePicker, true)
             .Add(x => x.DateFormat, "MM/dd/yyyy HH:mm")
-            .Add(x => x.MaxSpan, TimeSpan.FromHours(8)));
+            .Add(x => x.MinSpan, minHours.HasValue ? TimeSpan.FromHours(minHours.Value) : null)
+            .Add(x => x.MaxSpan, maxHours.HasValue ? TimeSpan.FromHours(maxHours.Value) : null));
 
         cut.Find("input").Input(text);
 
-        Assert.Equal(accepted ? D(2024, 5, 12, 10) : D(2024, 5, 10), cut.Instance.StartDate);
+        Assert.Equal((D(2024, 5, 12, 10), D(2024, 5, day, hour)), (cut.Instance.StartDate, cut.Instance.EndDate));
+    }
+
+    [Theory]
+    [InlineData(null, "05/20/2024 10:00 - 05/30/2024 18:00", 20, 23, 59)]
+    [InlineData(17, "05/20/2024 10:00 - 05/30/2024 18:00", 20, 17, 0)]
+    [InlineData(9, "05/25/2024 10:00 - 05/30/2024 18:00", 25, 10, 0)]
+    public void MaxDate_does_not_move_the_typed_end_to_midnight(int? endHour, string text, int startDay, int hour, int minute)
+    {
+        var cut = Render<DateRangePicker>(p => p
+            .Add(x => x.TimePicker, true)
+            .Add(x => x.DateFormat, "MM/dd/yyyy HH:mm")
+            .Add(x => x.InitialEndTime, endHour.HasValue ? TimeSpan.FromHours(endHour.Value) : null)
+            .Add(x => x.MaxDate, D(2024, 5, 25)));
+
+        cut.Find("input").Input(text);
+
+        Assert.Equal(D(2024, 5, startDay, 10), cut.Instance.StartDate);
+        var end = cut.Instance.EndDate.Value;
+        Assert.Equal((25, hour, minute), (end.Day, end.Hour, end.Minute));
     }
 
     [Fact]

@@ -243,7 +243,7 @@ namespace BlazorDateRangePicker
             }
         }
 
-        private static readonly TimeSpan EndOfDay = TimeSpan.FromDays(1) - TimeSpan.FromTicks(1);
+        internal static readonly TimeSpan EndOfDay = TimeSpan.FromDays(1) - TimeSpan.FromTicks(1);
 
         private DateRangePickerConfig _config;
         private bool? _defaultAutoApply;
@@ -532,14 +532,16 @@ namespace BlazorDateRangePicker
                 return;
             }
 
+            // The result of a custom parser is the same for midnight and for a date without a time.
+            var hasTime = CustomParseFunction == null && FormatHasTime;
+
             if (single) endDate = startDate;
-            if (!ApplyLimits(ref startDate, ref endDate)) return;
+            if (!ApplyLimits(ref startDate, ref endDate, hasTime)) return;
 
             if (await IsTypedDayDisabled(startDate) || await IsTypedDayDisabled(endDate)) return;
             if (version != _inputVersion) return;
 
-            // The result of a custom parser is the same for midnight and for a date without a time.
-            if (CustomParseFunction != null || !FormatHasTime)
+            if (!hasTime)
             {
                 if (startDate.TimeOfDay == TimeSpan.Zero) startDate = SafeSetStartTime(startDate);
                 if (endDate.TimeOfDay == TimeSpan.Zero) endDate = SafeSetEndTime(endDate);
@@ -556,8 +558,9 @@ namespace BlazorDateRangePicker
         /// Moves the typed dates into the limits. Returns false if this is not possible.
         /// MinDate and MaxDate are limits for days, but MinSpan and MaxSpan also include the time.
         /// The method compares local times without the offset. Thus, a change to or from summer time does not change the length of a span.
+        /// If the text has no time, the method uses midnight, and the caller sets the time.
         /// </summary>
-        private bool ApplyLimits(ref DateTimeOffset startDate, ref DateTimeOffset endDate)
+        private bool ApplyLimits(ref DateTimeOffset startDate, ref DateTimeOffset endDate, bool hasTime)
         {
             if (startDate.Date < MinDate?.Date) startDate = ToLocal(MinDate.Value.Date);
 
@@ -568,18 +571,30 @@ namespace BlazorDateRangePicker
             }
             else
             {
-                if (endDate.Date > MaxDate?.Date) endDate = ToLocal(MaxDate.Value.Date);
+                if (endDate.Date > MaxDate?.Date)
+                {
+                    endDate = hasTime ? SafeSetEndTime(MaxDate.Value) : ToLocal(MaxDate.Value.Date);
+                    // On the same day, the end time of the picker can be before the start time in the text.
+                    if (endDate.Date == startDate.Date && endDate.DateTime < startDate.DateTime) endDate = startDate;
+                }
 
                 if (MaxSpan.HasValue)
                 {
                     var limit = AddSpan(startDate.DateTime, MaxSpan.Value);
-                    if (endDate.DateTime >= limit && limit != DateTime.MaxValue) endDate = ToLocal(limit.AddTicks(-1).Date);
+                    if (hasTime)
+                    {
+                        if (endDate.DateTime > limit) endDate = ToLocal(limit);
+                    }
+                    else if (endDate.DateTime >= limit && limit != DateTime.MaxValue)
+                    {
+                        endDate = ToLocal(limit.AddTicks(-1).Date);
+                    }
                 }
 
                 if (MinSpan.HasValue)
                 {
                     var limit = AddSpan(startDate.DateTime, MinSpan.Value);
-                    if (endDate.DateTime < limit) endDate = ToLocal(limit.Date);
+                    if (endDate.DateTime < limit) endDate = ToLocal(hasTime ? limit : limit.Date);
                 }
             }
 

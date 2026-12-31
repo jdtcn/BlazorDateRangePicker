@@ -345,6 +345,7 @@ Changes of behavior. Make sure that they do not cause problems in your applicati
 8. When the user moves the focus out of the picker with the Tab key, the picker closes in the same way as after a click outside it.
 9. The picker implements `IAsyncDisposable`. If a derived class has its own `DisposeAsync`, it must call `base.DisposeAsync()`.
 10. The picker does not use `DayTemplate` for the cells before 01/01/0001 and after 31/12/9999.
+11. If `TimePickerSeconds` is off, the time that the user selects has zero seconds. The only exception is 23:59 for the end date, which means the end of the day.
 ### 6.3.0
 
 1. Added support for net11. The net10 dependencies are now release versions.

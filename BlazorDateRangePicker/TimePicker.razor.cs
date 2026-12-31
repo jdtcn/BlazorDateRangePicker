@@ -109,6 +109,13 @@ namespace BlazorDateRangePicker
                  // If the seconds are hidden, the result must not include them.
                  + TimeSpan.FromSeconds(Picker.TimePickerSeconds == true ? s ?? Second : 0);
 
+            // The last minute of the end date means the end of the day. Without this, the user cannot select the end of the day again.
+            if (Side == SideType.Right && Picker.SingleDatePicker != true && Picker.TimePickerSeconds != true
+                && Time == new TimeSpan(23, 59, 0))
+            {
+                Time = DateRangePicker.EndOfDay;
+            }
+
             Picker.Observe(TimeChanged.InvokeAsync(Time));
         }
     }
