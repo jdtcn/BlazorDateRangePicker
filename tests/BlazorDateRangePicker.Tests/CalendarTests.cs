@@ -306,16 +306,17 @@ public class CalendarTests : PickerTestBase
     {
         var old = new TaskCompletionSource<bool>();
         var cut = RenderMay(p => p.Add(x => x.DaysEnabledFunctionAsync, _ => old.Task));
-        var calls = 0;
-        Func<DateTimeOffset, Task<bool>> enabled = _ => { calls++; return Task.FromResult(true); };
+        var days = new List<DateTimeOffset>();
+        Func<DateTimeOffset, Task<bool>> enabled = d => { days.Add(d); return Task.FromResult(true); };
         cut.Render(p => p.Add(x => x.DaysEnabledFunctionAsync, enabled));
-        calls = 0;
+        days.Clear();
 
         // The old calculation waits for the first cell. Its result is out of date.
         await cut.InvokeAsync(() => old.SetResult(false));
 
-        // The old calculation of the left calendar stops. The right calendar can use the new function for its 42 days again.
-        Assert.InRange(calls, 0, 42);
+        // The old calculations of the left calendar stop. After this, they can continue with the right calendar.
+        // Only the left calendar shows the first half of May.
+        await cut.InvokeAsync(() => Assert.DoesNotContain(days, d => d.Month == 5 && d.Day < 15));
         Assert.All(cut.Instance.LeftCalendar.Calendar.SelectMany(row => row), item => Assert.False(item.Disabled));
     }
 
