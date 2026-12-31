@@ -144,6 +144,24 @@ public class ConfigurationTests : PickerTestBase
         }
     }
 
+    private class ReadingPicker : DateRangePicker
+    {
+        public (string, DayOfWeek?, bool?) Values { get; private set; }
+
+        protected override void OnParametersSet() => Values = (DateFormat, FirstDayOfWeek, TimePicker24Hour);
+    }
+
+    [Fact]
+    public void Derived_picker_can_read_the_values_of_a_new_culture_in_OnParametersSet()
+    {
+        var cut = Render<ReadingPicker>(p => p.Add(x => x.Culture, CultureInfo.GetCultureInfo("en-US")));
+        Assert.Equal(("M/d/yyyy", DayOfWeek.Sunday, false), cut.Instance.Values);
+
+        cut.Render(p => p.Add(x => x.Culture, CultureInfo.GetCultureInfo("de-DE")));
+
+        Assert.Equal(("dd.MM.yyyy", DayOfWeek.Monday, true), cut.Instance.Values);
+    }
+
     [Fact]
     public void Culture_from_config_is_kept()
     {

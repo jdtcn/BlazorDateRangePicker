@@ -233,6 +233,67 @@ public class ConcurrencyTests : PickerTestBase
     }
 
     [Fact]
+    public async Task Cancel_shows_the_dates_that_the_parent_changed_during_a_new_selection()
+    {
+        var gate = new TaskCompletionSource();
+        var cut = await RenderPage(p => p.Parameters["OnRangeSelect"] = p.On<DateRange>(_ => gate.Task));
+        await Open(cut);
+        var applying = Select(cut, 1, 3);
+        await Open(cut);
+        Day(cut, 15).Click();
+        await cut.InvokeAsync(() =>
+        {
+            cut.Instance.End = D(2024, 5, 31);
+            cut.Instance.Refresh();
+        });
+
+        await ClickOutside(cut);
+
+        Assert.Equal((1, 31), Bound(cut));
+        Assert.Equal((1, 31), Displayed(cut));
+        await cut.InvokeAsync(gate.SetResult);
+        await applying;
+        Assert.Equal((1, 31), Displayed(cut));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Apply_uses_a_date_that_the_parent_changes_after_a_cancel(bool newSelection)
+    {
+        var gate = new TaskCompletionSource();
+        var cut = await RenderPage(p =>
+        {
+            p.StartChanged = async () =>
+            {
+                await gate.Task;
+                p.End = D(2024, 5, 8);
+            };
+            // The parent renders after the handler and before the picker continues.
+            p.Parameters["StartDateChanged"] = p.On<DateTimeOffset?>(async v =>
+            {
+                p.Start = v;
+                await p.StartChanged();
+                p.Refresh();
+                await Task.Yield();
+            });
+            p.Parameters["OnRangeSelect"] = p.On<DateRange>(r => { _log.Add($"{r.Start.Day}-{r.End.Day}"); return Task.CompletedTask; });
+        });
+        await Open(cut);
+        var applying = Select(cut, 1, 3);
+        await Open(cut);
+        if (newSelection) Day(cut, 15).Click();
+        await ClickOutside(cut);
+
+        await cut.InvokeAsync(gate.SetResult);
+        await applying;
+
+        Assert.Equal((1, 8), Bound(cut));
+        Assert.Equal((1, 8), Displayed(cut));
+        Assert.Equal(["1-8"], _log);
+    }
+
+    [Fact]
     public async Task Old_dates_from_the_parent_do_not_change_the_apply_in_progress()
     {
         var cut = await RenderPage(p =>

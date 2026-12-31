@@ -431,16 +431,17 @@ namespace BlazorDateRangePicker
             if (parameters.TryGetValue(nameof(TimePicker24Hour), out bool? _)) _cultureClock = false;
             if (parameters.TryGetValue(nameof(FirstDayOfWeek), out DayOfWeek? _)) _cultureFirstDay = false;
 
-            // If the parent passes a different culture, remove the values of the previous culture. ApplyDefaults sets the new values.
+            // If the parent passes a different culture, replace the values of the previous culture.
+            // Do this now, because OnParametersSet of a derived picker can use the values. ApplyDefaults is too late.
             // If a derived picker sets the culture, do not change the other values, because the picker can also set them.
             if (_config != null && parameters.TryGetValue(nameof(Culture), out CultureInfo culture))
             {
                 culture ??= _config.Culture;
                 if (!ReferenceEquals(culture, _receivedCulture))
                 {
-                    if (_cultureFormat) DateFormat = null;
-                    if (_cultureClock) TimePicker24Hour = null;
-                    if (_cultureFirstDay) FirstDayOfWeek = null;
+                    if (_cultureFormat) DateFormat = culture.DateTimeFormat.ShortDatePattern;
+                    if (_cultureClock) TimePicker24Hour = !Uses12HourClock(culture);
+                    if (_cultureFirstDay) FirstDayOfWeek = culture.DateTimeFormat.FirstDayOfWeek;
                 }
                 _receivedCulture = culture;
             }
@@ -946,7 +947,11 @@ namespace BlazorDateRangePicker
         {
             public DateTimeOffset? Start = start;
             public DateTimeOffset? End = end;
-            public readonly int Version = version;
+            public int Version = version;
+
+            // True after the parent got the date.
+            public bool StartSent;
+            public bool EndSent;
 
             // The values of TStartDate and TEndDate that are not a change by the application.
             public DateTimeOffset? KnownStart = start;
@@ -964,6 +969,22 @@ namespace BlazorDateRangePicker
             if (_applying == null || _applying.Version != _selectionVersion) return;
             if (TStartDate != _applying.KnownStart) _applying.Start = _applying.KnownStart = TStartDate;
             if (TEndDate != _applying.KnownEnd) _applying.End = _applying.KnownEnd = TEndDate;
+        }
+
+        /// <summary>
+        /// Removes the new selection of the user and shows the range of the apply in progress again.
+        /// </summary>
+        private void GoBackToApply(AppliedRange range)
+        {
+            // During the new selection, the parent can change a date that it already got.
+            if (range.StartSent && StartDate != range.KnownStart) range.Start = StartDate;
+            if (range.EndSent && EndDate != range.KnownEnd) range.End = EndDate;
+            if (SingleDatePicker == true) range.End = range.Start;
+
+            // The new selection does not exist now. Thus, the handlers can change the dates of the apply again.
+            TStartDate = range.KnownStart = range.Start;
+            TEndDate = range.KnownEnd = range.End;
+            range.Version = _selectionVersion;
         }
 
         private int NextSelectionVersion()
@@ -984,11 +1005,13 @@ namespace BlazorDateRangePicker
 
                 ReadChangesOfHandlers();
                 StartDate = range.Start;
+                range.StartSent = true;
                 await StartDateChanged.InvokeAsync(range.Start);
                 if (range != _applying) return;
 
                 ReadChangesOfHandlers();
                 EndDate = range.End;
+                range.EndSent = true;
                 await EndDateChanged.InvokeAsync(range.End);
                 if (range != _applying) return;
 
@@ -1014,7 +1037,7 @@ namespace BlazorDateRangePicker
             if (_applying != null)
             {
                 // The parent gets the dates of the apply in progress. Thus, go back to these dates.
-                (TStartDate, TEndDate) = (_applying.Start, _applying.End);
+                GoBackToApply(_applying);
             }
             else
             {
