@@ -344,6 +344,7 @@ Corrections:
 11. The days between the start date and the pointer stayed highlighted after the user selected a predefined range.
 12. If `Id` changed while the popup was open, a click outside did not close the popup.
 13. On a slow connection, the popup stayed open if the user left the input with the Tab key before the popup opened.
+14. If the user selected new dates while a slow handler saved the previous dates, the picker mixed the two ranges.
 
 Changes of behavior. Make sure that they do not cause problems in your application:
 
