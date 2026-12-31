@@ -374,16 +374,20 @@ namespace BlazorDateRangePicker
         {
             var (previousStart, previousEnd) = (TStartDate, TEndDate);
 
+            // If the user selected new dates during a slow apply, keep them. The dates from the parent are the result of this apply.
+            var keepSelection = _applying != null && _applying.Version != _selectionVersion
+                && (TStartDate, TEndDate) != (_applying.Start, _applying.End);
+
             if (parameters.TryGetValue(nameof(EndDate), out DateTimeOffset? endDate))
             {
                 // If the parent passes the same date as before, it only rendered. During an apply, this is an old date.
-                if (endDate != EndDate && (_applying == null || endDate != _receivedEnd)) TEndDate = endDate;
+                if (endDate != EndDate && !keepSelection && (_applying == null || endDate != _receivedEnd)) TEndDate = endDate;
                 _receivedEnd = endDate;
             }
 
             if (parameters.TryGetValue(nameof(StartDate), out DateTimeOffset? startDate))
             {
-                if (startDate != StartDate && (_applying == null || startDate != _receivedStart))
+                if (startDate != StartDate && !keepSelection && (_applying == null || startDate != _receivedStart))
                 {
                     TStartDate = startDate;
                     if (SingleDatePicker == true
@@ -451,16 +455,16 @@ namespace BlazorDateRangePicker
         }
 
         /// <summary>
-        /// Updates the two calendars.
+        /// Updates the two calendars, or only one of them if the other one did not change.
         /// </summary>
-        private async Task RecalculateAsync()
+        private async Task RecalculateAsync(bool left = true, bool right = true)
         {
             // Blazor can render at the first await. Prepare the two calendars before it.
             LeftCalendar.Layout();
             RightCalendar.Layout();
 
-            await LeftCalendar.CalculateCalendar();
-            await RightCalendar.CalculateCalendar();
+            if (left) await LeftCalendar.CalculateCalendar();
+            if (right) await RightCalendar.CalculateCalendar();
         }
 
         public string FormattedRange
@@ -758,7 +762,7 @@ namespace BlazorDateRangePicker
             {
                 if (leftDate.HasValue) LeftCalendar.SetMonth(leftDate.Value);
                 if (rightDate.HasValue) RightCalendar.SetMonth(rightDate.Value);
-                await RecalculateAsync();
+                await RecalculateAsync(leftDate.HasValue, rightDate.HasValue);
                 if (token.IsCancellationRequested) return;
 
                 await OnMonthChanged.InvokeAsync(null);
@@ -772,6 +776,10 @@ namespace BlazorDateRangePicker
                     // The handler loads the data for the day functions. Thus, call these functions again.
                     await RecalculateAsync();
                 }
+            }
+            catch when (token.IsCancellationRequested)
+            {
+                // The picker does not use this change. Some clients report a cancellation with their own exception type.
             }
             finally
             {

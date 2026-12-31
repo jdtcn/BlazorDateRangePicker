@@ -627,6 +627,66 @@ public class ConcurrencyTests : PickerTestBase
         slow.SetResult();
         await Task.WhenAll(opening, second);
     }
+
+    // The page stores a date only after the service saved it. The service can also correct the date.
+    [Theory]
+    [InlineData("StartDate", 0)]
+    [InlineData("EndDate", 0)]
+    [InlineData("StartDate", 1)]
+    [InlineData("EndDate", 1)]
+    public async Task Selection_during_a_slow_save_is_not_mixed_with_the_saved_range(string slowDate, int correction)
+    {
+        var gate = new TaskCompletionSource();
+        var cut = await RenderPage(p =>
+        {
+            async Task<DateTimeOffset?> Save(string date, DateTimeOffset? value)
+            {
+                if (date != slowDate || gate.Task.IsCompleted) return value;
+                await gate.Task;
+                return value?.AddDays(correction);
+            }
+            p.Parameters["StartDateChanged"] = p.On<DateTimeOffset?>(async v => p.Start = await Save("StartDate", v));
+            p.Parameters["EndDateChanged"] = p.On<DateTimeOffset?>(async v => p.End = await Save("EndDate", v));
+        });
+        await Open(cut);
+        var applying = Select(cut, 1, 3);
+        await Open(cut);
+        Day(cut, 15).Click();
+        Day(cut, 18).Click();
+
+        await cut.InvokeAsync(gate.SetResult);
+        await applying;
+        Assert.Equal((15, 18), Displayed(cut));
+
+        await cut.Find(".applyBtn").ClickAsync();
+        Assert.Equal((15, 18), Bound(cut));
+    }
+
+    // Some clients, for example database clients, do not throw OperationCanceledException when the token is canceled.
+    [Theory]
+    [InlineData("button")]
+    [InlineData("select")]
+    [InlineData("removed")]
+    public async Task Exception_of_a_canceled_month_handler_is_ignored(string cancelWith)
+    {
+        var query = new TaskCompletionSource();
+        var load = Task.CompletedTask;
+        CancellationToken token = default;
+        var cut = await RenderPage(p => p.Parameters["OnMonthChangedAsync"] = p.On<CancellationToken>(t => { token = t; return load; }));
+        load = query.Task;
+        var loading = cut.Find(".left th.prev").ClickAsync();
+        var canceled = token;
+        load = Task.CompletedTask;
+
+        if (cancelWith == "button") cut.Find(".left th.prev").Click();
+        else if (cancelWith == "select") cut.Find(".left .monthselect").Change("1");
+        else await cut.InvokeAsync(() => { cut.Instance.Ready = false; cut.Instance.Refresh(); });
+        Assert.True(canceled.IsCancellationRequested);
+        await cut.InvokeAsync(() => query.SetException(new InvalidOperationException("The user canceled the query.")));
+
+        await loading;
+        Assert.False(Renderer.UnhandledException.IsCompleted);
+    }
 }
 
 file static class PickerExtensions

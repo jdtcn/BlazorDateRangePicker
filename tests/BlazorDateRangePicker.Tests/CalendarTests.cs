@@ -512,6 +512,24 @@ public class CalendarTests : PickerTestBase
         Assert.Equal(((2024, 6), (2024, 7)), (Shown(cut.Instance.LeftCalendar), Shown(cut.Instance.RightCalendar)));
     }
 
+    // The function can be slow, and the user cannot select a day before it completes.
+    [Theory]
+    [InlineData(false, 42)]
+    [InlineData(true, 84)]
+    public void Month_change_calls_the_day_function_only_for_the_changed_calendars(bool linked, int expected)
+    {
+        var calls = 0;
+        var cut = RenderMay(p => p
+            .Add(x => x.LinkedCalendars, linked)
+            .Add(x => x.DaysEnabledFunctionAsync, _ => { calls++; return Task.FromResult(true); }));
+        calls = 0;
+
+        cut.Find(".left th.prev").Click();
+
+        Assert.Equal(expected, calls);
+        Assert.Equal(84, cut.FindAll("tbody td.available").Count);
+    }
+
     [Theory]
     [InlineData("next", 1, 0, 10, 6)]
     [InlineData("prev", 1, 0, 10, 4)]
