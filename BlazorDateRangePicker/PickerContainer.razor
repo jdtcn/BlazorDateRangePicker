@@ -3,9 +3,22 @@
 @code{
     RenderFragment Content { get; set; }
 
-    public void SetContent(RenderFragment content)
+    private object Owner { get; set; }
+
+    public void SetContent(RenderFragment content) => SetContent(null, content);
+
+    internal void SetContent(object owner, RenderFragment content)
     {
+        Owner = owner;
         Content = content;
         StateHasChanged();
+    }
+
+    /// <summary>
+    /// Removes the content if it still belongs to this owner
+    /// </summary>
+    internal void Clear(object owner)
+    {
+        if (ReferenceEquals(Owner, owner)) SetContent(null, null);
     }
 }

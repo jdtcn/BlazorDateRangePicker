@@ -14,7 +14,6 @@ public class PopupTests : PickerTestBase
         await cut.Find("input").FocusInAsync(new());
         Assert.True(IsOpen(cut));
         await cut.InvokeAsync(() => cut.Instance.Close());
-        cut.Render();
 
         Assert.False(IsOpen(cut));
         Assert.Equal(["opened", "closed"], log);
@@ -138,6 +137,19 @@ public class PopupTests : PickerTestBase
 
         Assert.Equal(84, cut.FindAll("td u").Count);
         Assert.Equal("D1", cut.Find(".left td:not(.ends) u").TextContent);
+    }
+
+    [Fact]
+    public void Cells_after_the_last_supported_day_are_not_passed_to_the_template()
+    {
+        var last = new DateTimeOffset(9999, 12, 10, 0, 0, 0, TimeSpan.Zero);
+        var cut = Render<DateRangePicker>(p => p
+            .Add(x => x.StartDate, last)
+            .Add(x => x.EndDate, last)
+            .Add(x => x.DayTemplate, item => $"<u>{item.Day.Day}</u>"));
+
+        Assert.All(cut.FindAll("tbody tr"), row => Assert.Equal(7, row.QuerySelectorAll(":scope > td").Length));
+        Assert.NotEmpty(cut.FindAll("td.disabled:not(:has(u))"));
     }
 
     [Fact]

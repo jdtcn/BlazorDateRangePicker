@@ -12,6 +12,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Reflection;
 using System.Runtime.ExceptionServices;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -19,7 +20,7 @@ using System.Threading.Tasks;
 
 namespace BlazorDateRangePicker
 {
-    public partial class DateRangePicker : ComponentBase, IConfigurableOptions
+    public partial class DateRangePicker : ComponentBase, IConfigurableOptions, IAsyncDisposable
     {
         [Inject]
         protected IJSRuntime JSRuntime { get; set; }
@@ -183,10 +184,22 @@ namespace BlazorDateRangePicker
         public bool Render { get; set; }
 
         private Task<IJSObjectReference> _module;
-        private readonly string ImportPath = $"./_content/BlazorDateRangePicker/clickAndPositionHandler.js?v=" +
-            typeof(DateRangePicker).Assembly.GetName().Version.ToString();
 
-        private Task<IJSObjectReference> Module => _module ??= JSRuntime.InvokeAsync<IJSObjectReference>("import", ImportPath).AsTask();
+        // The informational version also differs between prereleases of the same version
+        private static readonly string ImportPath = "./_content/BlazorDateRangePicker/clickAndPositionHandler.js?v=" +
+            Uri.EscapeDataString(
+                typeof(DateRangePicker).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+                ?? typeof(DateRangePicker).Assembly.GetName().Version.ToString());
+
+        private Task<IJSObjectReference> Module
+        {
+            get
+            {
+                // Try again after a network failure
+                if (_module is { IsCompleted: true, IsCompletedSuccessfully: false }) _module = null;
+                return _module ??= JSRuntime.InvokeAsync<IJSObjectReference>("import", ImportPath).AsTask();
+            }
+        }
 
         protected override void OnInitialized()
         {
@@ -324,10 +337,12 @@ namespace BlazorDateRangePicker
             EndTime = TEndDate?.TimeOfDay ?? InitialEndTime ?? EndOfDay;
         }
 
-        protected override Task OnAfterRenderAsync(bool firstRender)
+        protected override async Task OnAfterRenderAsync(bool firstRender)
         {
-            if (firstRender && Prerender == true) return AdjustCalendars();
-            return Task.CompletedTask;
+            if (firstRender && Prerender == true) await AdjustCalendars();
+
+            // Here and not in Close(): the events must not wait for the browser, and the parent can hide the popup too
+            if (_listening && !Visible && _opening == null) await RemoveListeners();
         }
 
         public override async Task SetParametersAsync(ParameterView parameters)
@@ -362,11 +377,24 @@ namespace BlazorDateRangePicker
             if (parameters.TryGetValue(nameof(TimePicker24Hour), out bool? _)) _cultureClock = false;
             if (parameters.TryGetValue(nameof(FirstDayOfWeek), out DayOfWeek? _)) _cultureFirstDay = false;
 
+            // The popup is opened and closed without the parent, the same value again is not a request to do it
+            _keptVisible = null;
+            if (parameters.TryGetValue(nameof(Visible), out bool visible))
+            {
+                if (visible == _receivedVisible) _keptVisible = Visible;
+                _receivedVisible = visible;
+            }
+
             await base.SetParametersAsync(parameters);
         }
 
+        private bool? _receivedVisible;
+        private bool? _keptVisible;
+
         protected override async Task OnParametersSetAsync()
         {
+            if (_keptVisible.HasValue) Visible = _keptVisible.Value;
+
             ApplyDefaults();
             LeftCalendar.FirstDayOfWeek = RightCalendar.FirstDayOfWeek = FirstDayOfWeek.Value;
 
@@ -646,6 +674,8 @@ namespace BlazorDateRangePicker
         private CancellationTokenSource RunningTaskToken;
         private async Task MonthChanged(DateTimeOffset? leftDate, DateTimeOffset? rightDate)
         {
+            if (_disposed) return;
+
             // Before the first await, otherwise an older change that is still running could cancel this one
             var previous = RunningTaskToken;
             var cts = RunningTaskToken = new CancellationTokenSource();
@@ -849,16 +879,49 @@ namespace BlazorDateRangePicker
             await OnCancel.InvokeAsync(e != null);
         }
 
+        // The opening in progress, it takes several calls to the browser
+        private Task _opening;
+        private int _openVersion;
+
+        // The script has listeners for this popup
+        private bool _listening;
+        private bool _disposed;
+        private DotNetObjectReference<DateRangePicker> _reference;
+
         /// <summary>
         /// Show picker popup
         /// </summary>
         public async Task Open()
         {
+            // Visible first: OnOpened handlers may call this method, the opening is not finished for them yet
+            if (_disposed || Visible) return;
+
+            if (_opening != null)
+            {
+                await _opening;
+                return;
+            }
+
+            var opening = _opening = OpenAsync(++_openVersion);
+            try
+            {
+                await opening;
+            }
+            finally
+            {
+                if (ReferenceEquals(_opening, opening)) _opening = null;
+            }
+        }
+
+        /// <summary>
+        /// Close() changes the version, the opening stops then
+        /// </summary>
+        private async Task OpenAsync(int version)
+        {
             Render = true;
 
             await Task.Yield();
-
-            if (Visible) return;
+            if (version != _openVersion) return;
 
             SyncTimes();
 
@@ -882,12 +945,22 @@ namespace BlazorDateRangePicker
                 ChosenLabel = TStartDate.HasValue ? CustomRangeLabel : null;
             }
 
+            // The script measures the popup
+            await InvokeAsync(StateHasChanged);
+
             var module = await Module;
-            await module.InvokeVoidAsync("addClickOutsideEvent", ContainerId, Id, DotNetObjectReference.Create(this));
+            if (version != _openVersion) return;
+
+            _listening = true;
+            await module.InvokeVoidAsync("addClickOutsideEvent", ContainerId, Id, _reference ??= DotNetObjectReference.Create(this));
+            if (version != _openVersion) return;
+
             await module.InvokeVoidAsync("getPickerPosition", ContainerId, Id,
-                Enum.GetName(typeof(DropsType), Drops).ToLower(), Enum.GetName(typeof(SideType), Opens).ToLower());
+                Enum.GetName(typeof(DropsType), Drops).ToLowerInvariant(), Enum.GetName(typeof(SideType), Opens).ToLowerInvariant());
+            if (version != _openVersion) return;
 
             Visible = true;
+            await InvokeAsync(StateHasChanged);
             await OnOpened.InvokeAsync(null);
             if (AutoAdjustCalendars == true || Prerender != true) await AdjustCalendars();
         }
@@ -932,7 +1005,7 @@ namespace BlazorDateRangePicker
         /// </summary>
         public async Task Toggle()
         {
-            if (Visible) await Close();
+            if (Visible || _opening != null) await Close();
             else await Open();
         }
 
@@ -941,8 +1014,22 @@ namespace BlazorDateRangePicker
         /// </summary>
         public async Task Close()
         {
-            await RecalculateAsync();
+            _openVersion++;
+            _opening = null;
             Visible = false;
+
+            // The popup is hidden without waiting for slow functions, and also if they fail
+            var recalculation = RecalculateAsync();
+            try
+            {
+                if (!recalculation.IsCompleted) await InvokeAsync(StateHasChanged);
+                await recalculation;
+            }
+            finally
+            {
+                await InvokeAsync(StateHasChanged);
+            }
+
             await OnClosed.InvokeAsync(null);
         }
 
@@ -959,12 +1046,63 @@ namespace BlazorDateRangePicker
             }
         }
 
+        private PickerContainer _usedContainer;
+
+        private void RenderInContainer(RenderFragment popup)
+        {
+            if (!ReferenceEquals(_usedContainer, Container)) _usedContainer?.Clear(this);
+            _usedContainer = Container;
+            Container?.SetContent(this, popup);
+        }
+
+        private async Task RemoveListeners()
+        {
+            _listening = false;
+            try
+            {
+                var module = await Module;
+                await module.InvokeVoidAsync("removeListeners", ContainerId);
+            }
+            catch (Exception ex) when (IsBrowserGone(ex))
+            {
+            }
+        }
+
+        private static bool IsBrowserGone(Exception ex) => ex is JSDisconnectedException or OperationCanceledException;
+
         public async ValueTask DisposeAsync()
         {
-            if (_module != null)
+            if (_disposed) return;
+            _disposed = true;
+
+            _openVersion++;
+            _opening = null;
+
+            RunningTaskToken?.Cancel();
+            RunningTaskToken?.Dispose();
+            RunningTaskToken = null;
+
+            _usedContainer?.Clear(this);
+
+            // The renderer calls only DisposeAsync when a component has both, derived pickers may rely on Dispose
+            if (this is IDisposable derived) derived.Dispose();
+
+            try
             {
-                var module = await _module;
-                await module.DisposeAsync();
+                if (_listening) await RemoveListeners();
+                if (_module != null)
+                {
+                    var module = await _module;
+                    await module.DisposeAsync();
+                }
+            }
+            catch (Exception ex) when (IsBrowserGone(ex) || ex is JSException or InvalidOperationException)
+            {
+                // There is nothing left to clean up: the page is gone or the script has not been loaded
+            }
+            finally
+            {
+                _reference?.Dispose();
             }
         }
     }

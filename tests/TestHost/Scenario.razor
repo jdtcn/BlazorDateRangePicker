@@ -28,7 +28,7 @@
                              Opens="Enum.Parse<SideType>(Opens)" Drops="Enum.Parse<DropsType>(Drops)" />
             break;
         case "ranges":
-            <DateRangePicker Id="picker" @bind-StartDate="Start" @bind-EndDate="End" Ranges="Ranges" />
+            <DateRangePicker Id="picker" @bind-StartDate="Start" @bind-EndDate="End" Ranges="Ranges" Drops="@(Enum.Parse<DropsType>(Drops ?? "Down"))" />
             break;
         case "limits":
             <DateRangePicker Id="picker" @bind-StartDate="Start" @bind-EndDate="End"
@@ -66,11 +66,40 @@
             </div>
             break;
         case "removable":
-            <button id="remove" @onclick="@(() => Removed = true)">Remove</button>
-            @if (!Removed)
+            <button id="remove" @onclick="@(() => Changed = true)">Remove</button>
+            @if (!Changed)
             {
                 <DateRangePicker Id="picker" @bind-StartDate="Start" @bind-EndDate="End" />
             }
+            break;
+        case "removable-container":
+            <button id="remove" @onclick="@(() => Changed = true)">Remove</button>
+            @if (!Changed)
+            {
+                <DateRangePicker Id="picker" Container="Container" />
+            }
+            break;
+        case "changed-id":
+            <button id="change" @onclick="@(() => Changed = true)">Change</button>
+            <DateRangePicker Id="@(Changed ? "picker2" : "picker")" />
+            break;
+        case "code":
+            <button id="open" @onclick="@(() => Picker.Open())">Open</button>
+            <DateRangePicker @ref="Picker" Id="picker" Prerender="Prerender" />
+            break;
+        case "retry":
+            <button id="open" @onclick="OpenAndLogError">Open</button>
+            <DateRangePicker @ref="Picker" Id="picker" />
+            break;
+        case "template-without-id":
+            <DateRangePicker>
+                <PickerTemplate><button id="open" @onclick="context.Toggle">Open</button></PickerTemplate>
+            </DateRangePicker>
+            break;
+        case "body":
+            <DateRangePicker Id="page">
+                <PickerTemplate><button id="open" @onclick="context.Toggle">Open</button></PickerTemplate>
+            </DateRangePicker>
             break;
     }
 </div>
@@ -90,11 +119,14 @@
     [SupplyParameterFromQuery] public bool KeepOpen { get; set; }
     [SupplyParameterFromQuery] public bool Linked { get; set; }
     [SupplyParameterFromQuery] public bool Tall { get; set; }
+    [SupplyParameterFromQuery] public bool Prerender { get; set; }
     [SupplyParameterFromQuery(Name = "left")] public int? LeftOverride { get; set; }
+    [SupplyParameterFromQuery(Name = "top")] public int? TopOverride { get; set; }
 
     private int Left => LeftOverride ?? 500;
-    private int Top => 400;
-    private bool Removed { get; set; }
+    private int Top => TopOverride ?? 400;
+    private bool Changed { get; set; }
+    private DateRangePicker Picker { get; set; }
     private PickerContainer Container { get; set; }
     private DateTimeOffset? Start { get; set; } = Date(5, 10);
     private DateTimeOffset? End { get; set; } = Date(5, 20);
@@ -109,6 +141,18 @@
     private static DateTimeOffset Date(int month, int day) => new DateTime(2024, month, day);
 
     private static string Format(DateTimeOffset? date) => date?.ToString("yyyy-MM-dd HH:mm") ?? "none";
+
+    private async Task OpenAndLogError()
+    {
+        try
+        {
+            await Picker.Open();
+        }
+        catch (Exception ex)
+        {
+            Events.Add(ex.GetType().Name);
+        }
+    }
 
     protected override void OnAfterRender(bool firstRender)
     {

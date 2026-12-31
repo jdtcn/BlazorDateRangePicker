@@ -7,7 +7,9 @@
 @{ ThrowPendingException(); }
 @if (PickerTemplate == null && Inline != true)
 {
-    <input id="@Id" type="text" @attributes="CombinedAttributes" value="@FormattedRange" @oninput="OnTextInput" @onfocusin="Open" @onfocusout="LostFocus" />
+    @* The input stays focused when the popup closes, a click opens it again.
+       It is placed before the attributes of the user, their own onclick wins. *@
+    <input id="@Id" type="text" @onclick="Open" @attributes="CombinedAttributes" value="@FormattedRange" @oninput="OnTextInput" @onfocusin="Open" @onfocusout="LostFocus" />
 }
 else if (PickerTemplate != null)
 {
@@ -93,12 +95,9 @@ else if (PickerTemplate != null)
 
 @if(Render == true) 
 {
+    RenderInContainer(picker);
     @if(Container == null)
     {
         @picker
-    }
-    else
-    {
-        Container.SetContent(picker);
     }
 }

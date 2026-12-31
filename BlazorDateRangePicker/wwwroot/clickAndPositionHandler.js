@@ -3,139 +3,112 @@
 * @copyright: Copyright (c) 2019 Sergey Zaikin. All rights reserved.
 * @license: Licensed under the MIT license. See http://www.opensource.org/licenses/mit-license.php
 */
-var clickAndPositionHandler = {
-    listeners: []
-};
+
+// Open pickers by container id. Everything a picker has registered is removed by removeListeners.
+const pickers = new Map();
+// Vertical margin of the popup in the styles
+const gap = 7;
 
 export function addClickOutsideEvent(elementId, parentId, dotnetHelper) {
-    if (clickAndPositionHandler.listeners.indexOf(elementId) > -1) return;
-    window.addEventListener("click", function (e) {
-        if ((document.getElementById(elementId) != null && !document.getElementById(elementId).contains(e.target)) &&
-            (document.getElementById(parentId) != null && !document.getElementById(parentId).contains(e.target)) &&
-            (document.getElementById(elementId).parentElement == null ||
-                document.getElementById(elementId).parentElement.style == null ||
-                window.getComputedStyle(document.getElementById(elementId).parentElement).visibility == "visible")) {
-            dotnetHelper.invokeMethodAsync("InvokeClickOutside");
-        }
+    listen({ id: elementId, parentId, helper: dotnetHelper });
+}
+
+export function getPickerPosition(elementId, parentId, drops, opens) {
+    const picker = pickers.get(elementId) ?? { id: elementId };
+    Object.assign(picker, { parentId, drops, opens });
+    if (!document.getElementById(parentId)) {
+        console.warn(`DateRangePicker: there is no element with id "${parentId}". Set id="@context.Id" in the PickerTemplate.`);
+    }
+    place(picker);
+}
+
+export function removeListeners(elementId) {
+    const picker = pickers.get(elementId);
+    if (!picker) return;
+    pickers.delete(elementId);
+    picker.abort.abort();
+    picker.resize.disconnect();
+}
+
+function listen(picker) {
+    removeListeners(picker.id);
+    const container = document.getElementById(picker.id);
+    if (!container) return;
+
+    picker.abort = new AbortController();
+    // Moving the popup can change its width, which must not happen inside the observer callback
+    picker.resize = new ResizeObserver(() => requestAnimationFrame(() => {
+        if (pickers.get(picker.id) === picker) place(picker);
+    }));
+    pickers.set(picker.id, picker);
+
+    const signal = picker.abort.signal;
+    window.addEventListener('pointerdown', e => picker.pressedInside = isInside(picker, e), { signal, capture: true });
+    window.addEventListener('click', e => onClick(picker, e), { signal });
+    window.addEventListener('resize', () => place(picker), { signal, capture: true });
+    window.addEventListener('scroll', () => place(picker), { signal, capture: true, passive: true });
+    picker.resize.observe(container);
+}
+
+function isVisible(container) {
+    return getComputedStyle(container.parentElement ?? container).visibility === 'visible';
+}
+
+function close(picker) {
+    picker.helper.invokeMethodAsync('InvokeClickOutside').catch(error => {
+        // The picker can be removed while the call is on its way
+        if (document.getElementById(picker.id)) throw error;
     });
-    clickAndPositionHandler.listeners.push(elementId);
-};
+}
 
-export function getPickerPosition(elementId, parentId, drops, opens, skipAddListener) {
-    var resizeFunction = function () {
-        getPickerPosition(elementId, parentId, drops, opens, true);
-    };
-    var parentOffset = { top: 0, left: 0 },
-        containerTop;
-    var parentRightEdge = window.innerWidth;
-    var container = document.getElementById(elementId);
-    var parentEl = document.getElementById(parentId);
-    var element = parentEl;
-    if (element == null || container == null) {
-        window.removeEventListener('resize', resizeFunction, true);
-        window.removeEventListener('onwheel', resizeFunction, true);
-        window.removeEventListener('onmousewheel', resizeFunction, true);
-        window.removeEventListener('scroll', resizeFunction, true);
-        return;
-    }
+function onClick(picker, e) {
+    const container = document.getElementById(picker.id);
+    if (!container) return removeListeners(picker.id);
+    if (!document.getElementById(picker.parentId) || !isVisible(container)) return;
 
-    if (parentEl === document.body) {
-        var rect = parentEl.getBoundingClientRect();
-        parentOffset = {
-            top: rect.top,
-            left: rect.left
-        };
+    // A press inside that is released outside is a click on a common parent of both
+    const inside = picker.pressedInside || isInside(picker, e);
+    picker.pressedInside = false;
+    if (!inside) close(picker);
+}
 
-        parentRightEdge = parentEl[0].clientWidth + rect.left;
-    }
+// The path does not change when a Blazor handler has already removed the clicked element
+function isInside(picker, e) {
+    return e.composedPath().some(node => node.id === picker.id || node.id === picker.parentId);
+}
 
-    var elementRect = element.getBoundingClientRect();
+function place(picker) {
+    const container = document.getElementById(picker.id);
+    if (!container) return removeListeners(picker.id);
+    const anchor = document.getElementById(picker.parentId);
+    if (!anchor || !picker.drops) return;
 
-    var outerHeight = function (el) {
-        return el.offsetHeight;
-    }
+    // The width of a fixed element depends on the space left at its current position
+    Object.assign(container.style, { position: 'fixed', left: '0px', right: 'auto' });
+    const width = container.offsetWidth;
+    const height = container.offsetHeight + gap;
+    const rect = anchor.getBoundingClientRect();
+    // Without the scrollbars, as fixed positions are counted
+    const { clientWidth, clientHeight } = document.scrollingElement ?? document.documentElement;
 
-    var outerWidth = function (el) {
-        return el.offsetWidth;
-    }
+    // The other side is used only if the popup fits there, otherwise the page can still be scrolled to it
+    const fitsBelow = rect.bottom + height <= clientHeight;
+    const fitsAbove = rect.top - height >= 0;
+    const wantsUp = picker.drops === 'up';
+    const flipped = wantsUp ? !fitsAbove && fitsBelow : !fitsBelow && fitsAbove;
+    // Blazor does not know this attribute and keeps it
+    container.toggleAttribute('data-flipped', flipped);
 
-    var setStylesOnElement = function (styles, element) {
-        for (var prop in styles) {
-            element.style[prop] = styles[prop];
-        }
-    }
-
-    if (drops == 'up')
-        containerTop = elementRect.top - outerHeight(container) - parentOffset.top;
-    else
-        containerTop = elementRect.top + outerHeight(element) - parentOffset.top;
-
-    var containerWidth = outerWidth(container);
-
-    if (opens == 'left') {
-        var containerRight = parentRightEdge - elementRect.left - outerWidth(element);
-        if (containerWidth + containerRight > window.innerWidth) {
-            setStylesOnElement({
-                position: 'fixed',
-                top: containerTop + 'px',
-                right: 'auto',
-                left: 9 + 'px'
-            }, container);
-        } else {
-            setStylesOnElement({
-                position: 'fixed',
-                top: containerTop + 'px',
-                right: containerRight + 'px',
-                left: 'auto'
-            }, container);
-        }
-    } else if (opens == 'center') {
-        var containerLeft = elementRect.left - parentOffset.left + outerWidth(element) / 2 - containerWidth / 2;
-        if (containerLeft < 0) {
-            setStylesOnElement({
-                position: 'fixed',
-                top: containerTop + 'px',
-                right: 'auto',
-                left: 9 + 'px'
-            }, container);
-        } else if (containerLeft + containerWidth > window.innerWidth) {
-            setStylesOnElement({
-                position: 'fixed',
-                top: containerTop + 'px',
-                left: 'auto',
-                right: 0 + 'px'
-            }, container);
-        } else {
-            setStylesOnElement({
-                position: 'fixed',
-                top: containerTop + 'px',
-                left: containerLeft + 'px',
-                right: 'auto'
-            }, container);
-        }
+    let left = 'auto', right = 'auto';
+    if (picker.opens === 'left') {
+        if (rect.right - width < 0) left = '9px';
+        else right = clientWidth - rect.right + 'px';
     } else {
-        var containerLeft = elementRect.left - parentOffset.left;
-        if (containerLeft + containerWidth > window.innerWidth) {
-            setStylesOnElement({
-                position: 'fixed',
-                top: containerTop + 'px',
-                left: 'auto',
-                right: 0 + 'px'
-            }, container);
-        } else {
-            setStylesOnElement({
-                position: 'fixed',
-                top: containerTop + 'px',
-                left: containerLeft + 'px',
-                right: 'auto'
-            }, container);
-        }
+        const x = picker.opens === 'center' ? rect.left + rect.width / 2 - width / 2 : rect.left;
+        if (picker.opens === 'center' && x < 0) left = '9px';
+        else if (x + width > clientWidth) right = '0px';
+        else left = x + 'px';
     }
-
-    if (skipAddListener !== true) {
-        window.addEventListener('resize', resizeFunction, true);
-        window.addEventListener('onwheel', resizeFunction, true);
-        window.addEventListener('onmousewheel', resizeFunction, true);
-        window.addEventListener('scroll', resizeFunction, true);
-    };
+    const top = wantsUp !== flipped ? rect.top - container.offsetHeight : rect.bottom;
+    Object.assign(container.style, { top: top + 'px', left, right });
 }

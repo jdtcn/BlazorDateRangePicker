@@ -30,12 +30,7 @@ public abstract class PickerTestBase : BunitContext
             configure?.Invoke(p);
         });
 
-    protected static async Task Open(IRenderedComponent<DateRangePicker> cut)
-    {
-        await cut.InvokeAsync(() => cut.Instance.Open());
-        // Methods called from code do not re-render the picker, the calling parent does
-        cut.Render();
-    }
+    protected static Task Open(IRenderedComponent<DateRangePicker> cut) => cut.InvokeAsync(() => cut.Instance.Open());
 
     protected static bool IsOpen(IRenderedComponent<DateRangePicker> cut) =>
         cut.FindAll(".daterangepicker-visibility-visible").Count == 1;
