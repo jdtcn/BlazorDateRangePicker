@@ -335,6 +335,7 @@ namespace BlazorDateRangePicker
         {
             StartTime = TStartDate?.TimeOfDay ?? InitialStartTime ?? TimeSpan.Zero;
             EndTime = TEndDate?.TimeOfDay ?? InitialEndTime ?? EndOfDay;
+            _correction = null;
         }
 
         protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -444,6 +445,8 @@ namespace BlazorDateRangePicker
             LeftCalendar.FirstDayOfWeek = RightCalendar.FirstDayOfWeek = FirstDayOfWeek.Value;
 
             if (TimePicker == true && AutoApply == true) AutoApply = false;
+            // The parent can set SingleDatePicker while a range is selected.
+            if (SingleDatePicker == true) TEndDate = TStartDate;
             await RecalculateAsync();
         }
 
@@ -545,6 +548,7 @@ namespace BlazorDateRangePicker
             TStartDate = startDate;
             TEndDate = single ? startDate : endDate;
             CorrectEnd();
+            SyncTimes();
             EditText = null;
             await ClickApply(null);
         }
@@ -823,13 +827,15 @@ namespace BlazorDateRangePicker
             _selectionVersion++;
             StartTime = start;
             TStartDate = TStartDate.HasValue ? SafeSetStartTime(TStartDate.Value) : null;
+            TEndDate = SelectedEnd;
             if (SingleDatePicker == true)
             {
                 EndTime = start;
                 TEndDate = TStartDate;
             }
             CorrectEnd();
-            if (TEndDate?.Date != previousDay) await RecalculateAsync();
+            // While the user selects the end date, the available days depend on the start time.
+            if (TEndDate == null || TEndDate.Value.Date != previousDay) await RecalculateAsync();
 
             await OnStartTimeChanged.InvokeAsync(start);
             if (EndTime != previousEnd) await OnEndTimeChanged.InvokeAsync(EndTime);
@@ -859,6 +865,7 @@ namespace BlazorDateRangePicker
         /// </summary>
         private void CorrectEnd()
         {
+            _correction = null;
             if (TStartDate == null || TEndDate == null) return;
 
             var (start, end) = (TStartDate.Value, TEndDate.Value);
@@ -871,10 +878,20 @@ namespace BlazorDateRangePicker
                 if (!(corrected.Date > MaxDate?.Date)) end = corrected;
             }
 
-            if (end == TEndDate) return;
+            if (end != TEndDate) _correction = (TEndDate.Value, end);
             TEndDate = end;
             EndTime = end.TimeOfDay;
         }
+
+        // The last correction of the end. The user changes the hour, the minute and AM/PM one after the other.
+        // Thus, a temporary start time can move the end. The next start time must use the end that the user selected.
+        private (DateTimeOffset Selected, DateTimeOffset Corrected)? _correction;
+
+        /// <summary>
+        /// The end before the correction. If there was no correction, or if the end changed after it, this is the current end.
+        /// </summary>
+        private DateTimeOffset? SelectedEnd =>
+            _correction.HasValue && _correction.Value.Corrected == TEndDate ? _correction.Value.Selected : TEndDate;
 
         public virtual async Task ClickDate(DateTimeOffset date)
         {
@@ -884,7 +901,8 @@ namespace BlazorDateRangePicker
             var isStart = single || TEndDate.HasValue || TStartDate == null || date.Date < TStartDate.Value.Date;
             if (isStart)
             {
-                // The user selects the start date.
+                // The user selects the start date. The correction of the previous range must not change the end time of the new range.
+                EndTime = SelectedEnd?.TimeOfDay ?? EndTime;
                 TStartDate = SafeSetStartTime(date);
                 TEndDate = single ? TStartDate : null;
                 await OnSelectionStart.InvokeAsync(TStartDate.Value);
@@ -955,7 +973,8 @@ namespace BlazorDateRangePicker
 
             ReadDates();
             HoverDate = null;
-            if (Ranges?.Count > 0) ChosenLabel = LabelOfSelection() ?? (TStartDate.HasValue ? CustomRangeLabel : null);
+            _correction = null;
+            UpdateLabel();
             try
             {
                 await Close();
@@ -979,6 +998,7 @@ namespace BlazorDateRangePicker
                     if (EndDate != end) TEndDate = EndDate;
                     if (SingleDatePicker == true) TEndDate = TStartDate;
                     SyncTimes();
+                    UpdateLabel();
                     Observe(RecalculateAndRenderAsync());
                 }
             }
@@ -988,6 +1008,7 @@ namespace BlazorDateRangePicker
                 TStartDate = StartDate;
                 TEndDate = SingleDatePicker == true ? StartDate : EndDate;
                 SyncTimes();
+                UpdateLabel();
                 throw;
             }
             finally
@@ -1119,6 +1140,11 @@ namespace BlazorDateRangePicker
 
             // More than one range can have the same days. Keep the range that the user selected.
             return labels?.Contains(ChosenLabel) == true ? ChosenLabel : labels?.FirstOrDefault();
+        }
+
+        private void UpdateLabel()
+        {
+            if (Ranges?.Count > 0) ChosenLabel = LabelOfSelection() ?? (TStartDate.HasValue ? CustomRangeLabel : null);
         }
 
         public virtual async Task AdjustCalendars()

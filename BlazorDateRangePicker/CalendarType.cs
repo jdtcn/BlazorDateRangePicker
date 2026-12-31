@@ -243,13 +243,21 @@ namespace BlazorDateRangePicker
 
         /// <summary>
         /// Compares local times without the UTC offset, because the offset must not move the limits.
-        /// The time of the end date is not known at this step. Thus, noon represents the day.
-        /// The user can select the start day again if the time to the end of this day is more than the minimum span.
+        /// With the time picker, the user can select a day if the spans permit a time of this day. The picker then moves the end to this time.
+        /// Without the time picker, noon represents the day.
         /// If the two spans are almost equal, it is possible that no day is in them. Then the user can select the last day in the maximum span.
         /// </summary>
         private (bool tooClose, bool tooFar) CheckSpan(DateTime day, DateTime start)
         {
             if (day < start.Date) return (false, false);
+
+            if (Picker.TimePicker == true)
+            {
+                var toDay = day - start;
+                // Midnight is not sufficient to make a day available. But if the spans are equal, it can be the only permitted time.
+                var onlyMidnight = toDay == Picker.MaxSpan && Picker.MinSpan != Picker.MaxSpan;
+                return (toDay + TimeSpan.FromDays(1) <= Picker.MinSpan, day > start.Date && (toDay > Picker.MaxSpan || onlyMidnight));
+            }
 
             var span = day.AddHours(12) - start;
             var isStartDay = day == start.Date;

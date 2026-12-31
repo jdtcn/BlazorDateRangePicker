@@ -91,7 +91,7 @@ public class SelectionTests : PickerTestBase
     [InlineData(18, 23, null, 24, 11, 11, 18)]
     [InlineData(9, 8, 24, null, 11, 11, 9)]
     [InlineData(18, 23, 24, 24, 11, 11, 18)]
-    [InlineData(6, 23, 24, 24, 10, 11, 6)]
+    [InlineData(6, 23, 24, 24, 11, 11, 6)]
     public void Clicked_range_is_in_the_spans(int start, int end, int? minHours, int? maxHours, int click, int endDay, int endHour)
     {
         var cut = Render<DateRangePicker>(p => p
@@ -431,7 +431,7 @@ public class SelectionTests : PickerTestBase
     [InlineData(18, 1, null, 10, 31)]
     [InlineData(0, null, 8, 10, 10)]
     [InlineData(9, null, 8, 10, 10)]
-    [InlineData(18, 72, 168, 14, 17)]
+    [InlineData(18, 72, 168, 13, 17)]
     public void Span_limits_take_the_start_time_into_account(int startHour, int? minHours, int? maxHours, int first, int last)
     {
         var cut = Render<DateRangePicker>(p => p

@@ -206,6 +206,8 @@ Give the input a label or an `aria-label`. If the input is empty, this is also t
 
 * If you do not use `@bind-StartDate` and `@bind-EndDate`, the parent component can replace the selected dates when it renders with different values.
 * `MinDate` and `MaxDate` are limits for days. The picker ignores their time. These limits do not change the predefined `Ranges`.
+* If `TimePicker` is on, `MinSpan` and `MaxSpan` include the time. The user can select a day if the spans permit a time of this day. If the end is before the start or outside the spans, the picker shows the nearest permitted end. When the start changes again, the picker uses the end that the user selected, until the user applies or cancels. The end does not move after `MaxDate`.
+* A new start time can move the end to a different day. This correction does not use `DaysEnabledFunction` and `TimeEnabledFunction`. If you use them together with `MinSpan` or `MaxSpan`, examine the dates in your application.
 * The picker calls `DaysEnabledFunctionAsync` and `CustomDateFunction` for each date, one date after the other, each time it updates the calendars. Make these functions fast. Load the data in `OnMonthChangedAsync`.
 * With the 12-hour clock, `TimeEnabledFunction` must return hours from 1 to 12. These hours are the same for AM and PM.
 * The picker shows only the Gregorian calendar. If the culture has a different default calendar, set the Gregorian calendar:
@@ -366,7 +368,7 @@ Changes of behavior. Make sure that they do not cause problems in your applicati
 17. If the parent renders and passes `Visible="false"` again, an open popup stays open.
 18. `OnClosed` occurs immediately after the popup is hidden. It does not wait for asynchronous day functions.
 19. The picker calls more functions of its script: `removeListeners` when the popup closes, and `addKeyboard` for an inline picker. If your tests use bUnit in strict mode, add these calls. The HTML also has new attributes, thus update your snapshots.
-20. If `TimePicker` is on, `MinSpan` and `MaxSpan` also apply to clicks and to changes of the time. If the end is outside the limits, it moves to the limit. It does not move after `MaxDate`.
+20. If `TimePicker` is on, `MinSpan` and `MaxSpan` also apply to the time. See [Important information](#important-information). Because of this, the user can select more days than before.
 21. The user cannot select a day while the picker shows the loading state.
 22. If the focus leaves the input before the popup opens, the popup does not open. This does not apply if `CloseOnOutsideClick` is off.
 
