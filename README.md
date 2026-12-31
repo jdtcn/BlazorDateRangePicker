@@ -356,7 +356,7 @@ Changes of behavior. Make sure that they do not cause problems in your applicati
 5. If the month changes again before the first change is completed, `OnMonthChanged` occurs only for the last month.
 6. The picker ignores a disabled date in the input.
 7. If the selected dates do not match one of the `Ranges`, `ChosenLabel` is "Custom Range".
-8. When the user moves the focus out of the picker with the Tab key, the picker closes in the same way as after a click outside it. While the popup is open, the Escape key closes the picker, and the page does not get this key.
+8. When the user moves the focus out of the picker with the Tab key, the picker closes in the same way as after a click outside it. If the focus is in the input or in the open popup, the Escape key closes the picker, and the page does not get this key.
 9. The picker implements `IAsyncDisposable`. If a derived class has its own `DisposeAsync`, it must call `base.DisposeAsync()`.
 10. The picker does not use `DayTemplate` for the cells before 01/01/0001 and after 31/12/9999.
 11. If `TimePickerSeconds` is off, the time that the user selects has zero seconds. The only exception is 23:59 for the end date, which means the end of the day.

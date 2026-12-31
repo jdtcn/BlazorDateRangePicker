@@ -56,6 +56,70 @@ public class KeyboardTests(E2EFixture fixture) : E2ETest(fixture)
         await Expect(Page.Locator(".left td:focus")).ToHaveCountAsync(1);
     }
 
+    // After a click, the focus can be on a grey day. Such a day is in the calendar of the adjacent month.
+    [Theory]
+    [InlineData("2024-04-28", "ArrowRight", "2024-04-29")]
+    [InlineData("2024-04-30", "PageUp", "2024-04-30")]
+    [InlineData("2024-04-30", "PageDown", "2024-06-30")]
+    [InlineData("2024-06-05", "PageDown", "2024-06-05")]
+    public async Task Keys_operate_on_a_day_of_the_adjacent_month(string day, string key, string expected)
+    {
+        await Open("range");
+        await Page.Locator($".left [data-date='{day}']").ClickAsync();
+        await FocusIsOn(day);
+
+        await Press(key);
+
+        await Expect(Page.Locator("[data-date]:focus:not(.off)")).ToHaveAttributeAsync("data-date", expected);
+    }
+
+    [Fact]
+    public async Task Enter_has_no_effect_before_the_new_month_appears()
+    {
+        await Open("range");
+        await Press("ArrowDown");
+        await FocusIsOn("2024-05-10");
+
+        // Send the two keys together. When the server gets the click of the Enter key, it already has April in this cell.
+        await Page.EvaluateAsync("""
+            for (const key of ['PageUp', 'Enter'])
+                document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+            """);
+        await FocusIsOn("2024-04-10");
+        await Page.WaitForTimeoutAsync(500);
+        await Expect(Apply).ToBeEnabledAsync();
+
+        await Press("Enter");
+        await Expect(Apply).ToBeDisabledAsync();
+        await Expect(Page.Locator(".left td.start-date")).ToHaveAttributeAsync("data-date", "2024-04-10");
+    }
+
+    [Fact]
+    public async Task Last_supported_day_is_the_end_of_the_calendar()
+    {
+        await Open("last-day");
+        await Press("ArrowDown");
+        await FocusIsOn("9999-12-31");
+
+        await Press("ArrowRight");
+        await Press("ArrowLeft");
+
+        await FocusIsOn("9999-12-30");
+    }
+
+    [Fact]
+    public async Task Escape_removes_incomplete_text()
+    {
+        await Open("range");
+        await Input.FillAsync("5/1");
+
+        await Press("Escape");
+
+        await PopupStaysClosed();
+        await Expect(Input).ToBeFocusedAsync();
+        await Expect(Input).ToHaveValueAsync("5/10/2024 - 5/20/2024");
+    }
+
     [Fact]
     public async Task Range_is_selected_and_applied()
     {

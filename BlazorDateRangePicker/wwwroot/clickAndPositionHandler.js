@@ -10,6 +10,8 @@ const pickers = new Map();
 const gap = 7;
 // The elements that are not buttons but operate like buttons.
 const buttons = '[data-date], .ranges li, .calendar-table th[role=button]';
+// The types of the controls that use the Arrow Down key.
+const usesArrows = /^(select|textarea|number|range|radio|date|month|week|time)/;
 
 export function addClickOutsideEvent(elementId, parentId, dotnetHelper) {
     listen({
@@ -99,7 +101,10 @@ function listen(picker) {
         if (grid) setTabStop(grid, grid.dataset.tabstop);
     }, { signal });
     // If the picker is in a label, a click on a day must not also click the input.
-    container.addEventListener('click', e => { if (e.target.matches(buttons)) e.preventDefault(); }, { signal });
+    // The controls in DayTemplate keep their default action.
+    container.addEventListener('click', e => {
+        if (e.target.closest(`${buttons}, a, button, input, label, select, summary, textarea`)?.matches(buttons)) e.preventDefault();
+    }, { signal });
 }
 
 function isVisible(container) {
@@ -115,7 +120,7 @@ function close(picker) {
 
 function onPointerDown(picker, container, e) {
     picker.pressedInside = isInside(picker, e);
-    picker.keyboard = false;
+    picker.tab = picker.keyboard = false;
     if (!e.composedPath().includes(container)) picker.focused = false;
 }
 
@@ -193,7 +198,10 @@ function onFocusOut(picker, e) {
     if (!tabbed || !e.relatedTarget) return;
     const container = document.getElementById(picker.id);
     const anchor = document.getElementById(picker.parentId);
-    if (container && !container.contains(e.relatedTarget) && !anchor?.contains(e.relatedTarget)) close(picker);
+    if (!container || container.contains(e.relatedTarget) || anchor?.contains(e.relatedTarget)) return;
+    // WebAssembly can close the popup before the browser completes the move of the focus. Then returnFocus must not move it back.
+    picker.focused = false;
+    close(picker);
 }
 
 function onKeyDown(picker, element, e) {
@@ -210,9 +218,10 @@ function onKeyDown(picker, element, e) {
     if (e.key === 'Escape' && container.hasAttribute('data-closable')) {
         close(picker);
     } else if (!inPopup) {
-        handled = e.key === 'ArrowDown' && !e.target.matches('select, textarea') && focusPopup(container);
+        handled = e.key === 'ArrowDown' && !e.shiftKey && !usesArrows.test(e.target.type) && focusPopup(container);
     } else if ((e.key === 'Enter' || e.key === ' ') && e.target.matches(buttons)) {
-        if (!e.repeat) e.target.click();
+        // During the wait, the server can already have a different day in this cell.
+        if (!e.repeat && picker.wait?.day !== e.target) e.target.click();
     } else if (e.target.matches('[data-date]')) {
         handled = onDayKey(picker, container, e.target, e.key);
     } else {
@@ -247,18 +256,19 @@ function onDayKey(picker, container, day, key) {
     // The calendar did not show the other month yet. Ignore the key.
     if (picker.wait?.day === day) return true;
 
+    // After a click, the focus can be on a grey day. Thus, use the month of the calendar, not the month of the day.
+    const grid = day.closest('[data-month]');
+    const month = new Date(grid.dataset.month);
     if (months) {
         // Go to the same day of the other month. If this day does not exist, go to the last day.
         const number = date.getUTCDate();
-        date.setUTCMonth(date.getUTCMonth() + months + 1, 0);
+        date.setUTCFullYear(month.getUTCFullYear(), month.getUTCMonth() + months + 1, 0);
         date.setUTCDate(Math.min(number, date.getUTCDate()));
     } else {
         date.setUTCDate(date.getUTCDate() + days);
     }
     const target = date.toISOString().slice(0, 10);
-    if (target === day.dataset.date) return true;
 
-    const grid = day.closest('[data-month]');
     const focusTarget = () => {
         const found = [grid, ...container.querySelectorAll('[data-month]')]
             .find(x => x.dataset.month === target.slice(0, 7))?.querySelector(`[data-date="${target}"]`);
@@ -271,7 +281,7 @@ function onDayKey(picker, container, day, key) {
     if (focusTarget()) return true;
 
     // On Blazor Server, the new month appears after a call to the server. Wait for it.
-    const button = grid.closest('table').querySelector(target < day.dataset.date ? 'th.prev.available' : 'th.next.available');
+    const button = grid.closest('table').querySelector(date < month ? 'th.prev.available' : 'th.next.available');
     if (!button) return true;
     stopWaiting(picker);
     const observer = new MutationObserver(focusTarget);

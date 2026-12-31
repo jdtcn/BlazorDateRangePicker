@@ -143,6 +143,65 @@ public class FocusTests(E2EFixture fixture) : E2ETest(fixture)
         await Expect(Events).ToHaveTextAsync("opened,closed");
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Click_on_a_day_inside_a_label_does_not_click_the_input(bool template)
+    {
+        await Open($"label?bold={template}");
+
+        await Day(12).ClickAsync();
+        await Day(14).ClickAsync();
+
+        await Expect(End).ToHaveTextAsync("2024-05-14 23:59");
+        await PopupStaysClosed();
+        await Expect(Events).ToHaveTextAsync("opened,closed");
+    }
+
+    // In these inputs, the Arrow Down key changes the value.
+    [Theory]
+    [InlineData("number")]
+    [InlineData("range")]
+    [InlineData("date")]
+    public async Task Own_input_gets_the_arrow_down_key(string type)
+    {
+        // On Windows, the WebKit of Playwright shows a date input as a text input.
+        Assert.SkipWhen(type == "date" && Fixture.Browser.BrowserType.Name == BrowserType.Webkit, "No date input");
+        await GoTo($"own-input?type={type}");
+        await Input.FocusAsync();
+        await Expect(Popup).ToBeVisibleAsync();
+
+        await Press("ArrowDown");
+
+        await Expect(Popup).ToBeVisibleAsync();
+        await Expect(Input).ToBeFocusedAsync();
+    }
+
+    [Fact]
+    public async Task Shift_and_arrow_down_select_the_text()
+    {
+        await Open("range");
+        await Input.EvaluateAsync("input => input.setSelectionRange(0, 0)");
+
+        await Press("Shift+ArrowDown");
+
+        await Expect(Input).ToBeFocusedAsync();
+        await Expect(Input).ToHaveJSPropertyAsync("selectionEnd", 21);
+    }
+
+    [Fact]
+    public async Task Click_after_a_canceled_tab_key_toggles_the_popup()
+    {
+        await Open("code");
+        await Input.EvaluateAsync("input => input.addEventListener('keydown', e => e.preventDefault())");
+        await Press("Tab");
+        await Expect(Input).ToBeFocusedAsync();
+
+        await Page.Locator("#toggle").ClickAsync();
+
+        await PopupStaysClosed();
+    }
+
     [Fact]
     public async Task Modal_keeps_the_focus_after_a_selection_with_the_mouse()
     {

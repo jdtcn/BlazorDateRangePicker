@@ -99,7 +99,7 @@
             break;
         case "label":
             <label>Dates
-                <DateRangePicker Id="picker" @bind-StartDate="Start" @bind-EndDate="End" AutoApply="true"
+                <DateRangePicker Id="picker" @bind-StartDate="Start" @bind-EndDate="End" AutoApply="true" DayTemplate="Bold ? BoldDay : null"
                                  OnOpened="@(() => Events.Add("opened"))" OnClosed="@(() => Events.Add("closed"))" />
             </label>
             break;
@@ -130,7 +130,18 @@
             break;
         case "code":
             <button id="open" @onclick="@(() => Picker.Open())">Open</button>
+            <button id="toggle" @onclick="@(() => Picker.Toggle())">Toggle</button>
             <DateRangePicker @ref="Picker" Id="picker" Prerender="Prerender" />
+            break;
+        case "own-input":
+            <DateRangePicker Id="group">
+                <PickerTemplate>
+                    <div id="@context.Id"><input id="picker" type="@Type" @onfocusin="context.Open" /></div>
+                </PickerTemplate>
+            </DateRangePicker>
+            break;
+        case "last-day":
+            <DateRangePicker Id="picker" StartDate="@(new DateTimeOffset(9999, 12, 31, 0, 0, 0, TimeSpan.Zero))" SingleDatePicker="true" />
             break;
         case "retry":
             <button id="open" @onclick="OpenAndLogError">Open</button>
@@ -179,6 +190,8 @@
     [SupplyParameterFromQuery] public bool Linked { get; set; }
     [SupplyParameterFromQuery] public bool Tall { get; set; }
     [SupplyParameterFromQuery] public bool Prerender { get; set; }
+    [SupplyParameterFromQuery] public bool Bold { get; set; }
+    [SupplyParameterFromQuery] public string Type { get; set; }
     [SupplyParameterFromQuery(Name = "left")] public int? LeftOverride { get; set; }
     [SupplyParameterFromQuery(Name = "top")] public int? TopOverride { get; set; }
 
@@ -192,6 +205,7 @@
     private List<string> Events { get; } = [];
 
     private TaskCompletionSource Gate { get; } = new();
+    private RenderFragment<CalendarItem> BoldDay => item => @<b>@item.Day.Day</b>;
 
     private Dictionary<string, DateRange> Ranges { get; } = new()
     {

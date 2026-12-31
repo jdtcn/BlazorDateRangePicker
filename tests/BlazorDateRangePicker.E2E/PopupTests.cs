@@ -407,6 +407,21 @@ public class PopupTests(E2EFixture fixture) : E2ETest(fixture)
     }
 
     [Fact]
+    public async Task Popup_that_becomes_inline_is_a_part_of_the_page()
+    {
+        await GoTo("inline-later");
+        await Page.Locator("input").ClickAsync();
+        await Expect(Popup).ToBeVisibleAsync();
+        await Page.Locator("#outside").ClickAsync();
+        await Expect(Popup).ToBeHiddenAsync();
+
+        await Page.Locator("#change").ClickAsync();
+
+        await Expect(Popup).ToBeVisibleAsync();
+        await Expect(Popup).Not.ToHaveCSSAsync("position", "fixed");
+    }
+
+    [Fact]
     public async Task Missing_id_in_the_template_is_reported()
     {
         await GoTo("template-without-id");

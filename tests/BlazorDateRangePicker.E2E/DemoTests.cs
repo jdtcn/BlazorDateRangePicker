@@ -40,6 +40,22 @@ public abstract class DemoTests(E2EFixture fixture) : E2ETest(fixture)
 
         AssertNoBrowserErrors();
     }
+
+    // WebAssembly closes the popup before the browser completes the move of the focus.
+    [Fact]
+    public async Task Tab_moves_the_focus_out_of_the_popup()
+    {
+        Assert.SkipWhen(Fixture.Browser.BrowserType.Name == BrowserType.Webkit, "In WebKit, the Tab key does not stop on buttons");
+        await Page.GotoAsync(Url + "form");
+        await Page.Locator("input.form-control").ClickAsync();
+        await Expect(Popup).ToBeVisibleAsync();
+
+        await Cancel.FocusAsync();
+        await Page.Keyboard.PressAsync("Tab");
+
+        await Expect(Popup).ToBeHiddenAsync();
+        await Expect(Page.Locator("button[type=submit]")).ToBeFocusedAsync();
+    }
 }
 
 public class ServerDemoTests(E2EFixture fixture) : DemoTests(fixture)

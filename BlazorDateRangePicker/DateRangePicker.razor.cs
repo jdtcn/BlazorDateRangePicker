@@ -1048,6 +1048,8 @@ namespace BlazorDateRangePicker
             }
             _selectionVersion++;
             if (_applying != null) _applying.Version = _selectionVersion;
+            // After the Escape key, the input keeps the focus. Thus, LostFocus does not remove an incomplete text.
+            EditText = null;
             HoverDate = null;
             SyncTimes();
 
